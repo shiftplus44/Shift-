@@ -1,5 +1,10 @@
-
 "use strict";
+
+/* =========================================================
+   Shift+ 認証・データ管理
+   localStorageを使用するデモ版です。
+   本番運用ではSupabase Authへの切り替えが必要です。
+========================================================= */
 
 const SHIFTPLUS_DATA_KEY = "shiftPlusDemo_v2";
 const SHIFTPLUS_SESSION_KEY = "shiftPlusSession_v2";
@@ -7,29 +12,12 @@ const SHIFTPLUS_OLD_DATA_KEY = "shiftPlusDemo_v1";
 const SHIFTPLUS_OLD_SESSION_KEY = "shiftPlusSession_v1";
 
 const SHIFTPLUS_INDUSTRIES = [
-  "学校・教育機関",
-  "保育園・幼稚園",
-  "福祉施設・介護施設",
-  "障害福祉サービス",
-  "医療機関・病院",
-  "飲食店",
-  "小売店・販売",
-  "宿泊施設・ホテル",
-  "製造業",
-  "建設・設備",
-  "運送・物流",
-  "清掃・ビルメンテナンス",
-  "警備",
-  "美容・理容",
-  "スポーツ・レジャー",
-  "公共施設・自治体",
-  "事務・一般企業",
-  "その他"
+  "学校", "福祉施設", "介護施設", "医療機関",
+  "保育施設", "宿泊施設", "飲食店", "小売店", "その他"
 ];
 
-function authId() {
-  return "id_" + Date.now().toString(36) + "_" +
-    Math.random().toString(36).slice(2, 9);
+function authId(prefix = "id") {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function authEmail(value) {
@@ -38,15 +26,10 @@ function authEmail(value) {
 
 function authReadAll() {
   try {
-    const raw = localStorage.getItem(SHIFTPLUS_DATA_KEY);
-    if (!raw) return { organizations: [] };
-    const data = JSON.parse(raw);
-    if (!data || !Array.isArray(data.organizations)) {
-      return { organizations: [] };
-    }
+    const data = JSON.parse(localStorage.getItem(SHIFTPLUS_DATA_KEY) || '{"organizations":[]}');
+    if (!Array.isArray(data.organizations)) data.organizations = [];
     return data;
-  } catch (error) {
-    console.error("データ読み込みエラー", error);
+  } catch {
     return { organizations: [] };
   }
 }
@@ -57,8 +40,7 @@ function authSaveAll(data) {
 
 function authGetSession() {
   try {
-    const raw = localStorage.getItem(SHIFTPLUS_SESSION_KEY);
-    return raw ? JSON.parse(raw) : null;
+    return JSON.parse(localStorage.getItem(SHIFTPLUS_SESSION_KEY) || "null");
   } catch {
     return null;
   }
@@ -74,188 +56,236 @@ function authClearSession() {
 
 function authDefaultShiftTypes() {
   return [
-    { id: authId(), name: "早番", start: "07:00", end: "16:00", breakMinutes: 60, color: "#3478f6" },
-    { id: authId(), name: "日勤", start: "09:00", end: "18:00", breakMinutes: 60, color: "#19a879" },
-    { id: authId(), name: "遅番", start: "12:00", end: "21:00", breakMinutes: 60, color: "#e89b35" },
-    { id: authId(), name: "夜勤", start: "17:00", end: "翌09:00", breakMinutes: 60, color: "#8668d8" }
+    { id: authId("type"), name: "早番", start: "07:00", end: "16:00", color: "#f59e0b", breakMode: "auto", breakMinutes: 60 },
+    { id: authId("type"), name: "日勤", start: "09:00", end: "18:00", color: "#3b82f6", breakMode: "auto", breakMinutes: 60 },
+    { id: authId("type"), name: "遅番", start: "12:00", end: "21:00", color: "#8b5cf6", breakMode: "auto", breakMinutes: 60 },
+    { id: authId("type"), name: "夜勤", start: "17:00", end: "09:00", color: "#475569", breakMode: "auto", breakMinutes: 60 },
+    { id: authId("type"), name: "明", start: "05:30", end: "11:15", color: "#14b8a6", breakMode: "auto", breakMinutes: 0 },
+    { id: authId("type"), name: "休み", start: "", end: "", color: "#94a3b8", breakMode: "manual", breakMinutes: 0 }
   ];
 }
 
-function authCreateOrganization(data) {
-  const organization = {
-    id: authId(),
-    name: data.name,
-    industry: data.industry || "その他",
-    createdAt: new Date().toISOString(),
-    staffs: [],
-    shiftTypes: authDefaultShiftTypes(),
-    shifts: [],
-    attendances: [],
-    requests: [],
-    messages: []
-  };
-
-  const admin = {
-    id: authId(),
-    organizationId: organization.id,
-    name: data.adminName,
-    email: authEmail(data.email),
-    role: "admin",
-    active: true,
-    createdAt: new Date().toISOString()
-  };
-
-  organization.staffs.push(admin);
-  return { organization, admin };
-}
-
-/*
- * 旧バージョンのデータを新しい形式へ移行する。
- * 元のlocalStorageキーは削除せず、読み取り専用のバックアップとして残す。
- */
-function authMigrateOldData() {
-  const current = authReadAll();
-
-  if (current.organizations.length > 0) return current;
-
-  let oldData;
-  try {
-    const raw = localStorage.getItem(SHIFTPLUS_OLD_DATA_KEY);
-    if (!raw) return current;
-    oldData = JSON.parse(raw);
-  } catch (error) {
-    console.error("旧データの読み込みに失敗しました", error);
-    return current;
-  }
-
-  if (!oldData || typeof oldData !== "object") return current;
-
-  let oldOrg = oldData.organization || {};
-  let oldStaffs = Array.isArray(oldData.staffs) ? oldData.staffs : [];
-
-  if (!oldStaffs.length) return current;
-
-  const orgId = oldOrg.id || oldStaffs[0].organizationId || authId();
-
-  const migrated = {
-    id: orgId,
-    name: oldOrg.name || oldData.orgName || "移行した事業所",
-    industry: oldOrg.industry || oldData.industry || "その他",
-    createdAt: oldOrg.createdAt || new Date().toISOString(),
-    staffs: oldStaffs.map(staff => ({
-      ...staff,
-      id: staff.id || authId(),
-      organizationId: orgId,
-      email: authEmail(staff.email),
-      role: staff.role === "admin" ? "admin" : "staff",
-      active: staff.active !== false
-    })),
-    shiftTypes: Array.isArray(oldData.shiftTypes) && oldData.shiftTypes.length
-      ? oldData.shiftTypes
-      : authDefaultShiftTypes(),
-    shifts: Array.isArray(oldData.shifts) ? oldData.shifts : [],
-    attendances: Array.isArray(oldData.attendances) ? oldData.attendances : [],
-    requests: Array.isArray(oldData.requests) ? oldData.requests : [],
-    messages: Array.isArray(oldData.messages) ? oldData.messages : []
-  };
-
-  current.organizations.push(migrated);
-  authSaveAll(current);
-  return current;
-}
-
 function authNormalizeOrganization(org) {
-  org.staffs = Array.isArray(org.staffs) ? org.staffs : [];
+  if (!org || typeof org !== "object") return null;
+
+  org.id ||= authId("org");
+  org.name ||= "事業所";
+  org.industry ||= "その他";
+  org.staff = Array.isArray(org.staff) ? org.staff : (Array.isArray(org.staffs) ? org.staffs : []);
   org.shiftTypes = Array.isArray(org.shiftTypes) ? org.shiftTypes : authDefaultShiftTypes();
   org.shifts = Array.isArray(org.shifts) ? org.shifts : [];
-  org.attendances = Array.isArray(org.attendances) ? org.attendances : [];
+  org.attendance = Array.isArray(org.attendance) ? org.attendance : [];
   org.requests = Array.isArray(org.requests) ? org.requests : [];
   org.messages = Array.isArray(org.messages) ? org.messages : [];
+  org.settings ||= {};
 
-  org.staffs.forEach(staff => {
-    staff.email = authEmail(staff.email);
-    staff.active = staff.active !== false;
+  org.staff = org.staff.map(person => ({
+    ...person,
+    id: person.id || authId("staff"),
+    name: person.name || "名前未設定",
+    email: authEmail(person.email),
+    role: person.role === "admin" ? "admin" : "staff",
+    active: person.active !== false
+  }));
+
+  org.shiftTypes = org.shiftTypes.map(type => ({
+    ...type,
+    id: type.id || authId("type"),
+    name: type.name || "勤務",
+    start: type.start || "",
+    end: type.end || "",
+    color: type.color || "#3b82f6",
+    breakMode: type.breakMode || "auto",
+    breakMinutes: Number(type.breakMinutes || 0)
+  }));
+
+  org.shifts = org.shifts.map(shift => ({
+    ...shift,
+    id: shift.id || authId("shift"),
+    staffId: shift.staffId || "",
+    staffName: shift.staffName || "",
+    date: shift.date || "",
+    typeId: shift.typeId || "",
+    typeName: shift.typeName || "",
+    start: shift.start || "",
+    end: shift.end || "",
+    breakMode: shift.breakMode || "auto",
+    breakMinutes: Number(shift.breakMinutes || 0)
+  }));
+
+  return org;
+}
+
+function authMigrateOldData() {
+  if (localStorage.getItem(SHIFTPLUS_DATA_KEY)) return;
+
+  let old = null;
+  try {
+    old = JSON.parse(localStorage.getItem(SHIFTPLUS_OLD_DATA_KEY) || "null");
+  } catch {
+    old = null;
+  }
+  if (!old) return;
+
+  let organizations = [];
+
+  if (Array.isArray(old.organizations)) {
+    organizations = old.organizations;
+  } else if (old.organization) {
+    organizations = [{
+      ...old.organization,
+      staff: old.staffs || old.staff || old.organization.staff || [],
+      shiftTypes: old.shiftTypes || old.organization.shiftTypes || authDefaultShiftTypes(),
+      shifts: old.shifts || old.organization.shifts || [],
+      attendance: old.attendance || old.organization.attendance || [],
+      requests: old.requests || old.organization.requests || [],
+      messages: old.messages || old.organization.messages || []
+    }];
+  }
+
+  authSaveAll({
+    organizations: organizations.map(authNormalizeOrganization).filter(Boolean)
+  });
+}
+
+function authFindAccount(email) {
+  const target = authEmail(email);
+  const data = authReadAll();
+
+  for (const org of data.organizations) {
+    const person = (org.staff || []).find(staff => authEmail(staff.email) === target);
+    if (person) return { organization: org, staff: person };
+  }
+  return null;
+}
+
+async function authHashPassword(password, saltHex = "") {
+  if (!crypto?.subtle) {
+    throw new Error("安全なパスワード処理が利用できません。HTTPSでアクセスしてください。");
+  }
+
+  const encoder = new TextEncoder();
+  let salt;
+
+  if (saltHex) {
+    salt = new Uint8Array(saltHex.match(/.{1,2}/g).map(v => parseInt(v, 16)));
+  } else {
+    salt = crypto.getRandomValues(new Uint8Array(16));
+  }
+
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2",
+    salt,
+    iterations: 150000,
+    hash: "SHA-256"
+  }, key, 256);
+
+  const hash = Array.from(new Uint8Array(bits))
+    .map(v => v.toString(16).padStart(2, "0")).join("");
+
+  const saltValue = Array.from(salt)
+    .map(v => v.toString(16).padStart(2, "0")).join("");
+
+  return { hash, salt: saltValue };
+}
+
+function authCreateOrganization(formData, passwordData) {
+  const now = new Date().toISOString();
+
+  const admin = {
+    id: authId("staff"),
+    name: String(formData.adminName).trim(),
+    email: authEmail(formData.email),
+    role: "admin",
+    active: true,
+    passwordHash: passwordData.hash,
+    passwordSalt: passwordData.salt,
+    createdAt: now
+  };
+
+  return {
+    id: authId("org"),
+    name: String(formData.orgName).trim(),
+    industry: formData.industry || "その他",
+    createdAt: now,
+    staff: [admin],
+    shiftTypes: authDefaultShiftTypes(),
+    shifts: [],
+    attendance: [],
+    requests: [],
+    messages: [],
+    settings: {}
+  };
+}
+
+async function authSignup(formData) {
+  const orgName = String(formData.orgName || "").trim();
+  const adminName = String(formData.adminName || "").trim();
+  const email = authEmail(formData.email);
+  const password = String(formData.password || "");
+  const passwordConfirm = String(formData.passwordConfirm || "");
+
+  if (!orgName || !adminName || !email || !password) {
+    throw new Error("必須項目を入力してください。");
+  }
+  if (password.length < 8) {
+    throw new Error("パスワードは8文字以上にしてください。");
+  }
+  if (password !== passwordConfirm) {
+    throw new Error("パスワードと確認用パスワードが一致しません。");
+  }
+  if (authFindAccount(email)) {
+    throw new Error("このメールアドレスはすでに登録されています。");
+  }
+
+  const passwordData = await authHashPassword(password);
+  const data = authReadAll();
+  const org = authCreateOrganization(formData, passwordData);
+
+  data.organizations.push(org);
+  authSaveAll(data);
+
+  authSetSession({
+    organizationId: org.id,
+    staffId: org.staff[0].id,
+    loggedInAt: new Date().toISOString()
   });
 
   return org;
 }
 
-function authFindAccount(email) {
-  const normalized = authEmail(email);
-  if (!normalized) return null;
+async function authLogin(email, password) {
+  const account = authFindAccount(email);
 
-  const data = authMigrateOldData();
-
-  for (const org of data.organizations) {
-    authNormalizeOrganization(org);
-    const staff = org.staffs.find(s =>
-      s.active !== false && authEmail(s.email) === normalized
-    );
-    if (staff) return { organization: org, staff };
-  }
-  return null;
-}
-
-function authSignup(formData) {
-  const name = String(formData.orgName || "").trim();
-  const industry = String(formData.industry || "その他").trim();
-  const adminName = String(formData.adminName || "").trim();
-  const email = authEmail(formData.email);
-
-  if (!name || !adminName || !email) {
-    return { ok: false, message: "事業所名・管理者名・メールアドレスを入力してください。" };
+  if (!account || account.staff.active === false) {
+    throw new Error("メールアドレスまたはパスワードが正しくありません。");
   }
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return { ok: false, message: "メールアドレスの形式を確認してください。" };
+  if (!account.staff.passwordHash || !account.staff.passwordSalt) {
+    throw new Error("このアカウントにはパスワードが登録されていません。管理者に確認してください。");
   }
 
-  const data = authMigrateOldData();
+  const result = await authHashPassword(String(password || ""), account.staff.passwordSalt);
 
-  if (authFindAccount(email)) {
-    return { ok: false, message: "このメールアドレスは既に登録されています。" };
-  }
-
-  const created = authCreateOrganization({
-    name,
-    industry,
-    adminName,
-    email
-  });
-
-  data.organizations.push(created.organization);
-  authSaveAll(data);
-
-  authSetSession({
-    organizationId: created.organization.id,
-    staffId: created.admin.id
-  });
-
-  return { ok: true, organization: created.organization, staff: created.admin };
-}
-
-function authLogin(email) {
-  const normalized = authEmail(email);
-
-  if (!normalized) {
-    return { ok: false, message: "メールアドレスを入力してください。" };
-  }
-
-  const account = authFindAccount(normalized);
-
-  if (!account) {
-    return {
-      ok: false,
-      message: "登録されたメールアドレスが見つかりません。メールアドレスを確認してください。"
-    };
+  if (result.hash !== account.staff.passwordHash) {
+    throw new Error("メールアドレスまたはパスワードが正しくありません。");
   }
 
   authSetSession({
     organizationId: account.organization.id,
-    staffId: account.staff.id
+    staffId: account.staff.id,
+    loggedInAt: new Date().toISOString()
   });
 
-  return { ok: true, organization: account.organization, staff: account.staff };
+  return account;
 }
 
 function authLogout() {
@@ -267,11 +297,9 @@ function authGetOrganization() {
   const session = authGetSession();
   if (!session) return null;
 
-  const data = authMigrateOldData();
-  const org = data.organizations.find(o => o.id === session.organizationId);
-  if (!org) return null;
-
-  return authNormalizeOrganization(org);
+  const data = authReadAll();
+  const org = data.organizations.find(item => item.id === session.organizationId);
+  return org ? authNormalizeOrganization(org) : null;
 }
 
 function authGetCurrentStaff() {
@@ -279,15 +307,20 @@ function authGetCurrentStaff() {
   const org = authGetOrganization();
   if (!session || !org) return null;
 
-  return org.staffs.find(s => s.id === session.staffId && s.active !== false) || null;
+  return org.staff.find(person => person.id === session.staffId) || null;
 }
 
 function authRequireLogin() {
   const session = authGetSession();
+  if (!session) {
+    location.href = "login.html";
+    return false;
+  }
+
   const org = authGetOrganization();
   const staff = authGetCurrentStaff();
 
-  if (!session || !org || !staff) {
+  if (!org || !staff || staff.active === false) {
     authClearSession();
     location.href = "login.html";
     return false;
@@ -295,84 +328,81 @@ function authRequireLogin() {
   return true;
 }
 
-function authIsAdmin(staff) {
-  return !!staff && staff.role === "admin";
+function authIsAdmin() {
+  return authGetCurrentStaff()?.role === "admin";
 }
 
-function authSaveOrganization(org) {
-  const data = authMigrateOldData();
-  const index = data.organizations.findIndex(o => o.id === org.id);
+function authSaveOrganization(updatedOrg) {
+  const data = authReadAll();
+  const index = data.organizations.findIndex(org => org.id === updatedOrg.id);
 
-  if (index < 0) return false;
+  if (index < 0) throw new Error("事業所データが見つかりません。");
 
-  data.organizations[index] = org;
+  data.organizations[index] = updatedOrg;
   authSaveAll(data);
-  return true;
 }
 
 function authEnsureData() {
-  const data = authMigrateOldData();
-  data.organizations.forEach(authNormalizeOrganization);
+  authMigrateOldData();
+
+  const data = authReadAll();
+  data.organizations = data.organizations.map(authNormalizeOrganization).filter(Boolean);
   authSaveAll(data);
-  return data;
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  const loginForm = document.getElementById("loginForm");
+  authEnsureData();
 
+  const loginForm = document.getElementById("loginForm");
   if (loginForm) {
-    loginForm.addEventListener("submit", event => {
+    loginForm.addEventListener("submit", async event => {
       event.preventDefault();
 
-      const email = document.getElementById("loginEmail").value;
       const error = document.getElementById("loginError");
-      const result = authLogin(email);
+      const button = loginForm.querySelector('[type="submit"]');
+      if (error) error.textContent = "";
+      if (button) button.disabled = true;
 
-      if (!result.ok) {
-        error.textContent = result.message;
-        error.classList.add("show");
-        return;
+      try {
+        await authLogin(
+          document.getElementById("loginEmail").value,
+          document.getElementById("loginPassword").value
+        );
+        location.href = "index.html";
+      } catch (err) {
+        if (error) error.textContent = err.message || "ログインできませんでした。";
+      } finally {
+        if (button) button.disabled = false;
       }
-
-      location.href = "index.html";
     });
   }
 
   const signupForm = document.getElementById("signupForm");
-
   if (signupForm) {
-    signupForm.addEventListener("submit", event => {
+    signupForm.addEventListener("submit", async event => {
       event.preventDefault();
 
       const error = document.getElementById("signupError");
-      const result = authSignup({
-        orgName: document.getElementById("orgName").value,
-        industry: document.getElementById("industry").value,
-        adminName: document.getElementById("adminName").value,
-        email: document.getElementById("signupEmail").value
-      });
+      const button = signupForm.querySelector('[type="submit"]');
+      if (error) error.textContent = "";
+      if (button) button.disabled = true;
 
-      if (!result.ok) {
-        error.textContent = result.message;
-        error.classList.add("show");
-        return;
+      try {
+        await authSignup({
+          orgName: document.getElementById("orgName").value,
+          industry: document.getElementById("industry").value,
+          adminName: document.getElementById("adminName").value,
+          email: document.getElementById("signupEmail").value,
+          password: document.getElementById("signupPassword").value,
+          passwordConfirm: document.getElementById("signupPasswordConfirm").value
+        });
+
+        location.href = "index.html";
+      } catch (err) {
+        if (error) error.textContent = err.message || "登録できませんでした。";
+      } finally {
+        if (button) button.disabled = false;
       }
-
-      location.href = "index.html";
     });
-  }
-
-  const industrySelect = document.getElementById("industry");
-  if (industrySelect) {
-    industrySelect.innerHTML = SHIFTPLUS_INDUSTRIES
-      .map(name => `<option value="${name}">${name}</option>`)
-      .join("");
-  }
-
-  const settingsIndustry = document.getElementById("settingsIndustry");
-  if (settingsIndustry) {
-    settingsIndustry.innerHTML = SHIFTPLUS_INDUSTRIES
-      .map(name => `<option value="${name}">${name}</option>`)
-      .join("");
   }
 });
