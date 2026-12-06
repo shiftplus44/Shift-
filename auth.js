@@ -1,435 +1,378 @@
 
 "use strict";
 
-/* =========================================
-   Shift+ 認証・初期データ管理
-   デモ版：localStorageを使用
-   ========================================= */
+const SHIFTPLUS_DATA_KEY = "shiftPlusDemo_v2";
+const SHIFTPLUS_SESSION_KEY = "shiftPlusSession_v2";
+const SHIFTPLUS_OLD_DATA_KEY = "shiftPlusDemo_v1";
+const SHIFTPLUS_OLD_SESSION_KEY = "shiftPlusSession_v1";
 
-const SHIFTPLUS_DATA_KEY = "shiftPlusDemo_v1";
-const SHIFTPLUS_SESSION_KEY = "shiftPlusSession_v1";
+const SHIFTPLUS_INDUSTRIES = [
+  "学校・教育機関",
+  "保育園・幼稚園",
+  "福祉施設・介護施設",
+  "障害福祉サービス",
+  "医療機関・病院",
+  "飲食店",
+  "小売店・販売",
+  "宿泊施設・ホテル",
+  "製造業",
+  "建設・設備",
+  "運送・物流",
+  "清掃・ビルメンテナンス",
+  "警備",
+  "美容・理容",
+  "スポーツ・レジャー",
+  "公共施設・自治体",
+  "事務・一般企業",
+  "その他"
+];
 
-/* -----------------------------------------
-   共通関数
------------------------------------------ */
-
-function authCreateId() {
-  return "id_" + Date.now().toString(36) +
+function authId() {
+  return "id_" + Date.now().toString(36) + "_" +
     Math.random().toString(36).slice(2, 9);
 }
 
-function authNormalizeEmail(email) {
-  return String(email || "").trim().toLowerCase();
+function authEmail(value) {
+  return String(value || "").trim().toLowerCase();
 }
 
-function authNormalizeName(name) {
-  return String(name || "").trim().toLowerCase();
-}
-
-function authReadData() {
+function authReadAll() {
   try {
     const raw = localStorage.getItem(SHIFTPLUS_DATA_KEY);
-    if (!raw) return null;
-
+    if (!raw) return { organizations: [] };
     const data = JSON.parse(raw);
-
-    if (!data || typeof data !== "object") {
-      return null;
+    if (!data || !Array.isArray(data.organizations)) {
+      return { organizations: [] };
     }
-
-    if (!Array.isArray(data.staffs)) data.staffs = [];
-    if (!Array.isArray(data.shiftTypes)) data.shiftTypes = [];
-    if (!Array.isArray(data.shifts)) data.shifts = [];
-    if (!Array.isArray(data.requests)) data.requests = [];
-    if (!Array.isArray(data.messages)) data.messages = [];
-    if (!Array.isArray(data.attendances)) data.attendances = [];
-
     return data;
   } catch (error) {
     console.error("データ読み込みエラー", error);
+    return { organizations: [] };
+  }
+}
+
+function authSaveAll(data) {
+  localStorage.setItem(SHIFTPLUS_DATA_KEY, JSON.stringify(data));
+}
+
+function authGetSession() {
+  try {
+    const raw = localStorage.getItem(SHIFTPLUS_SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
     return null;
   }
 }
 
-function authSaveData(data) {
-  localStorage.setItem(
-    SHIFTPLUS_DATA_KEY,
-    JSON.stringify(data)
-  );
+function authSetSession(session) {
+  localStorage.setItem(SHIFTPLUS_SESSION_KEY, JSON.stringify(session));
 }
 
-function authGetSession() {
-  return localStorage.getItem(SHIFTPLUS_SESSION_KEY);
+function authClearSession() {
+  localStorage.removeItem(SHIFTPLUS_SESSION_KEY);
 }
-
-/* -----------------------------------------
-   初期勤務形態
------------------------------------------ */
 
 function authDefaultShiftTypes() {
   return [
-    {
-      id: authCreateId(),
-      name: "早番",
-      start: "07:00",
-      end: "16:00",
-      breakMinutes: 60,
-      color: "#4b82e8",
-      counted: true
-    },
-    {
-      id: authCreateId(),
-      name: "日勤",
-      start: "09:00",
-      end: "18:00",
-      breakMinutes: 60,
-      color: "#20a67a",
-      counted: true
-    },
-    {
-      id: authCreateId(),
-      name: "遅番",
-      start: "11:00",
-      end: "20:00",
-      breakMinutes: 60,
-      color: "#956bd9",
-      counted: true
-    },
-    {
-      id: authCreateId(),
-      name: "夜勤",
-      start: "16:00",
-      end: "09:00",
-      breakMinutes: 60,
-      color: "#53647f",
-      counted: true
-    }
+    { id: authId(), name: "早番", start: "07:00", end: "16:00", breakMinutes: 60, color: "#3478f6" },
+    { id: authId(), name: "日勤", start: "09:00", end: "18:00", breakMinutes: 60, color: "#19a879" },
+    { id: authId(), name: "遅番", start: "12:00", end: "21:00", breakMinutes: 60, color: "#e89b35" },
+    { id: authId(), name: "夜勤", start: "17:00", end: "翌09:00", breakMinutes: 60, color: "#8668d8" }
   ];
 }
 
-/* -----------------------------------------
-   新規登録
------------------------------------------ */
-
-function authSignup(formData) {
-  const orgName = String(formData.orgName || "").trim();
-  const industry = String(formData.industry || "その他").trim();
-  const adminName = String(formData.adminName || "").trim();
-  const email = authNormalizeEmail(formData.email);
-
-  if (!orgName) {
-    throw new Error("事業所名を入力してください。");
-  }
-
-  if (!adminName) {
-    throw new Error("管理者名を入力してください。");
-  }
-
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new Error("メールアドレスの形式を確認してください。");
-  }
-
-  const existing = authReadData();
-
-  if (existing) {
-    throw new Error(
-      "このブラウザには既に事業所データがあります。既存データを確認してください。"
-    );
-  }
+function authCreateOrganization(data) {
+  const organization = {
+    id: authId(),
+    name: data.name,
+    industry: data.industry || "その他",
+    createdAt: new Date().toISOString(),
+    staffs: [],
+    shiftTypes: authDefaultShiftTypes(),
+    shifts: [],
+    attendances: [],
+    requests: [],
+    messages: []
+  };
 
   const admin = {
-    id: authCreateId(),
-    name: adminName,
-    email: email,
-    department: "管理者",
+    id: authId(),
+    organizationId: organization.id,
+    name: data.adminName,
+    email: authEmail(data.email),
     role: "admin",
     active: true,
     createdAt: new Date().toISOString()
   };
 
-  const data = {
-    version: 1,
+  organization.staffs.push(admin);
+  return { organization, admin };
+}
 
-    organization: {
-      id: authCreateId(),
-      name: orgName,
-      industry: industry,
-      email: email,
-      createdAt: new Date().toISOString()
-    },
+/*
+ * 旧バージョンのデータを新しい形式へ移行する。
+ * 元のlocalStorageキーは削除せず、読み取り専用のバックアップとして残す。
+ */
+function authMigrateOldData() {
+  const current = authReadAll();
 
-    staffs: [admin],
+  if (current.organizations.length > 0) return current;
 
-    shiftTypes: authDefaultShiftTypes(),
+  let oldData;
+  try {
+    const raw = localStorage.getItem(SHIFTPLUS_OLD_DATA_KEY);
+    if (!raw) return current;
+    oldData = JSON.parse(raw);
+  } catch (error) {
+    console.error("旧データの読み込みに失敗しました", error);
+    return current;
+  }
 
-    shifts: [],
+  if (!oldData || typeof oldData !== "object") return current;
 
-    attendances: [],
+  let oldOrg = oldData.organization || {};
+  let oldStaffs = Array.isArray(oldData.staffs) ? oldData.staffs : [];
 
-    requests: [],
+  if (!oldStaffs.length) return current;
 
-    messages: [
-      {
-        id: authCreateId(),
-        title: "Shift+へようこそ",
-        body: "勤務管理を始めましょう。スタッフや勤務形態を登録してください。",
-        createdAt: new Date().toISOString(),
-        authorId: admin.id
-      }
-    ],
+  const orgId = oldOrg.id || oldStaffs[0].organizationId || authId();
 
-    settings: {
-      weekStartsOn: 0
-    }
+  const migrated = {
+    id: orgId,
+    name: oldOrg.name || oldData.orgName || "移行した事業所",
+    industry: oldOrg.industry || oldData.industry || "その他",
+    createdAt: oldOrg.createdAt || new Date().toISOString(),
+    staffs: oldStaffs.map(staff => ({
+      ...staff,
+      id: staff.id || authId(),
+      organizationId: orgId,
+      email: authEmail(staff.email),
+      role: staff.role === "admin" ? "admin" : "staff",
+      active: staff.active !== false
+    })),
+    shiftTypes: Array.isArray(oldData.shiftTypes) && oldData.shiftTypes.length
+      ? oldData.shiftTypes
+      : authDefaultShiftTypes(),
+    shifts: Array.isArray(oldData.shifts) ? oldData.shifts : [],
+    attendances: Array.isArray(oldData.attendances) ? oldData.attendances : [],
+    requests: Array.isArray(oldData.requests) ? oldData.requests : [],
+    messages: Array.isArray(oldData.messages) ? oldData.messages : []
   };
 
-  authSaveData(data);
-  localStorage.setItem(SHIFTPLUS_SESSION_KEY, admin.id);
-
-  return data;
+  current.organizations.push(migrated);
+  authSaveAll(current);
+  return current;
 }
 
-/* -----------------------------------------
-   ログイン
------------------------------------------ */
+function authNormalizeOrganization(org) {
+  org.staffs = Array.isArray(org.staffs) ? org.staffs : [];
+  org.shiftTypes = Array.isArray(org.shiftTypes) ? org.shiftTypes : authDefaultShiftTypes();
+  org.shifts = Array.isArray(org.shifts) ? org.shifts : [];
+  org.attendances = Array.isArray(org.attendances) ? org.attendances : [];
+  org.requests = Array.isArray(org.requests) ? org.requests : [];
+  org.messages = Array.isArray(org.messages) ? org.messages : [];
 
-function authLogin(identifier) {
-  const value = String(identifier || "").trim();
+  org.staffs.forEach(staff => {
+    staff.email = authEmail(staff.email);
+    staff.active = staff.active !== false;
+  });
 
-  if (!value) {
-    throw new Error("メールアドレスまたはスタッフ名を入力してください。");
-  }
-
-  const data = authReadData();
-
-  if (!data) {
-    throw new Error("事業所データがありません。先に新規登録してください。");
-  }
-
-  const normalizedEmail = authNormalizeEmail(value);
-  const normalizedName = authNormalizeName(value);
-
-  const activeStaffs = data.staffs.filter(staff => staff.active !== false);
-
-  const emailMatches = activeStaffs.filter(staff =>
-    staff.email &&
-    authNormalizeEmail(staff.email) === normalizedEmail
-  );
-
-  if (emailMatches.length === 1) {
-    localStorage.setItem(SHIFTPLUS_SESSION_KEY, emailMatches[0].id);
-    return emailMatches[0];
-  }
-
-  if (emailMatches.length > 1) {
-    throw new Error("同じメールアドレスが複数登録されています。管理者に確認してください。");
-  }
-
-  const nameMatches = activeStaffs.filter(staff =>
-    authNormalizeName(staff.name) === normalizedName
-  );
-
-  if (nameMatches.length === 1) {
-    localStorage.setItem(SHIFTPLUS_SESSION_KEY, nameMatches[0].id);
-    return nameMatches[0];
-  }
-
-  if (nameMatches.length > 1) {
-    throw new Error("同じ名前のスタッフが複数います。管理者に確認してください。");
-  }
-
-  throw new Error("該当するアカウントがありません。入力内容を確認してください。");
+  return org;
 }
 
-/* -----------------------------------------
-   ログアウト
------------------------------------------ */
+function authFindAccount(email) {
+  const normalized = authEmail(email);
+  if (!normalized) return null;
+
+  const data = authMigrateOldData();
+
+  for (const org of data.organizations) {
+    authNormalizeOrganization(org);
+    const staff = org.staffs.find(s =>
+      s.active !== false && authEmail(s.email) === normalized
+    );
+    if (staff) return { organization: org, staff };
+  }
+  return null;
+}
+
+function authSignup(formData) {
+  const name = String(formData.orgName || "").trim();
+  const industry = String(formData.industry || "その他").trim();
+  const adminName = String(formData.adminName || "").trim();
+  const email = authEmail(formData.email);
+
+  if (!name || !adminName || !email) {
+    return { ok: false, message: "事業所名・管理者名・メールアドレスを入力してください。" };
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, message: "メールアドレスの形式を確認してください。" };
+  }
+
+  const data = authMigrateOldData();
+
+  if (authFindAccount(email)) {
+    return { ok: false, message: "このメールアドレスは既に登録されています。" };
+  }
+
+  const created = authCreateOrganization({
+    name,
+    industry,
+    adminName,
+    email
+  });
+
+  data.organizations.push(created.organization);
+  authSaveAll(data);
+
+  authSetSession({
+    organizationId: created.organization.id,
+    staffId: created.admin.id
+  });
+
+  return { ok: true, organization: created.organization, staff: created.admin };
+}
+
+function authLogin(email) {
+  const normalized = authEmail(email);
+
+  if (!normalized) {
+    return { ok: false, message: "メールアドレスを入力してください。" };
+  }
+
+  const account = authFindAccount(normalized);
+
+  if (!account) {
+    return {
+      ok: false,
+      message: "登録されたメールアドレスが見つかりません。メールアドレスを確認してください。"
+    };
+  }
+
+  authSetSession({
+    organizationId: account.organization.id,
+    staffId: account.staff.id
+  });
+
+  return { ok: true, organization: account.organization, staff: account.staff };
+}
 
 function authLogout() {
-  localStorage.removeItem(SHIFTPLUS_SESSION_KEY);
-  location.replace("login.html");
+  authClearSession();
+  location.href = "login.html";
 }
 
-/* -----------------------------------------
-   現在のユーザー取得
------------------------------------------ */
+function authGetOrganization() {
+  const session = authGetSession();
+  if (!session) return null;
+
+  const data = authMigrateOldData();
+  const org = data.organizations.find(o => o.id === session.organizationId);
+  if (!org) return null;
+
+  return authNormalizeOrganization(org);
+}
 
 function authGetCurrentStaff() {
-  const sessionId = authGetSession();
-  const data = authReadData();
+  const session = authGetSession();
+  const org = authGetOrganization();
+  if (!session || !org) return null;
 
-  if (!sessionId || !data) return null;
-
-  return data.staffs.find(staff =>
-    staff.id === sessionId &&
-    staff.active !== false
-  ) || null;
+  return org.staffs.find(s => s.id === session.staffId && s.active !== false) || null;
 }
-
-/* -----------------------------------------
-   ログイン状態チェック
------------------------------------------ */
 
 function authRequireLogin() {
+  const session = authGetSession();
+  const org = authGetOrganization();
   const staff = authGetCurrentStaff();
 
-  if (!staff) {
-    localStorage.removeItem(SHIFTPLUS_SESSION_KEY);
-    location.replace("login.html");
-    return null;
+  if (!session || !org || !staff) {
+    authClearSession();
+    location.href = "login.html";
+    return false;
   }
-
-  return staff;
+  return true;
 }
-
-/* -----------------------------------------
-   管理者判定
------------------------------------------ */
 
 function authIsAdmin(staff) {
   return !!staff && staff.role === "admin";
 }
 
-/* -----------------------------------------
-   データ初期化・整合性確認
------------------------------------------ */
+function authSaveOrganization(org) {
+  const data = authMigrateOldData();
+  const index = data.organizations.findIndex(o => o.id === org.id);
+
+  if (index < 0) return false;
+
+  data.organizations[index] = org;
+  authSaveAll(data);
+  return true;
+}
 
 function authEnsureData() {
-  const data = authReadData();
-
-  if (!data) return null;
-
-  if (!data.organization) {
-    data.organization = {
-      id: authCreateId(),
-      name: "事業所",
-      industry: "その他",
-      email: ""
-    };
-  }
-
-  if (!Array.isArray(data.staffs)) {
-    data.staffs = [];
-  }
-
-  if (!Array.isArray(data.shiftTypes)) {
-    data.shiftTypes = authDefaultShiftTypes();
-  }
-
-  if (!Array.isArray(data.shifts)) {
-    data.shifts = [];
-  }
-
-  if (!Array.isArray(data.attendances)) {
-    data.attendances = [];
-  }
-
-  if (!Array.isArray(data.requests)) {
-    data.requests = [];
-  }
-
-  if (!Array.isArray(data.messages)) {
-    data.messages = [];
-  }
-
-  data.staffs.forEach(staff => {
-    if (staff.email == null) staff.email = "";
-    if (staff.active == null) staff.active = true;
-    if (!staff.role) staff.role = "staff";
-  });
-
-  data.shiftTypes.forEach(type => {
-    if (type.breakMinutes == null) {
-      type.breakMinutes = 0;
-    }
-
-    if (!type.color) {
-      type.color = "#4b82e8";
-    }
-
-    if (type.counted == null) {
-      type.counted = true;
-    }
-  });
-
-  authSaveData(data);
-
+  const data = authMigrateOldData();
+  data.organizations.forEach(authNormalizeOrganization);
+  authSaveAll(data);
   return data;
 }
 
-/* -----------------------------------------
-   ログイン画面の初期処理
------------------------------------------ */
+document.addEventListener("DOMContentLoaded", () => {
+  const loginForm = document.getElementById("loginForm");
 
-document.addEventListener("DOMContentLoaded", function () {
-  const page = document.body.dataset.page;
-
-  if (page === "login") {
-    const form = document.getElementById("loginForm");
-    const error = document.getElementById("loginError");
-
-    if (!form) return;
-
-    form.addEventListener("submit", function (event) {
+  if (loginForm) {
+    loginForm.addEventListener("submit", event => {
       event.preventDefault();
 
-      if (error) {
-        error.textContent = "";
-        error.classList.remove("show");
+      const email = document.getElementById("loginEmail").value;
+      const error = document.getElementById("loginError");
+      const result = authLogin(email);
+
+      if (!result.ok) {
+        error.textContent = result.message;
+        error.classList.add("show");
+        return;
       }
 
-      try {
-        const identifier = document.getElementById("loginIdentifier")?.value
-          || document.getElementById("loginEmail")?.value
-          || "";
-
-        authLogin(identifier);
-
-        location.href = "index.html";
-
-      } catch (err) {
-        if (error) {
-          error.textContent = err.message;
-          error.classList.add("show");
-        } else {
-          alert(err.message);
-        }
-      }
+      location.href = "index.html";
     });
   }
 
-  if (page === "signup") {
-    const form = document.getElementById("signupForm");
-    const error = document.getElementById("signupError");
+  const signupForm = document.getElementById("signupForm");
 
-    if (!form) return;
-
-    form.addEventListener("submit", function (event) {
+  if (signupForm) {
+    signupForm.addEventListener("submit", event => {
       event.preventDefault();
 
-      if (error) {
-        error.textContent = "";
-        error.classList.remove("show");
+      const error = document.getElementById("signupError");
+      const result = authSignup({
+        orgName: document.getElementById("orgName").value,
+        industry: document.getElementById("industry").value,
+        adminName: document.getElementById("adminName").value,
+        email: document.getElementById("signupEmail").value
+      });
+
+      if (!result.ok) {
+        error.textContent = result.message;
+        error.classList.add("show");
+        return;
       }
 
-      try {
-        authSignup({
-          orgName: document.getElementById("orgName")?.value,
-          industry: document.getElementById("industry")?.value,
-          adminName: document.getElementById("adminName")?.value,
-          email: document.getElementById("signupEmail")?.value
-        });
-
-        location.href = "index.html";
-
-      } catch (err) {
-        if (error) {
-          error.textContent = err.message;
-          error.classList.add("show");
-        } else {
-          alert(err.message);
-        }
-      }
+      location.href = "index.html";
     });
+  }
+
+  const industrySelect = document.getElementById("industry");
+  if (industrySelect) {
+    industrySelect.innerHTML = SHIFTPLUS_INDUSTRIES
+      .map(name => `<option value="${name}">${name}</option>`)
+      .join("");
+  }
+
+  const settingsIndustry = document.getElementById("settingsIndustry");
+  if (settingsIndustry) {
+    settingsIndustry.innerHTML = SHIFTPLUS_INDUSTRIES
+      .map(name => `<option value="${name}">${name}</option>`)
+      .join("");
   }
 });
