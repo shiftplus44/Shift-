@@ -1,2290 +1,975 @@
 
-/* =========================================================
-   Shift+ メインアプリケーション
-   app.js
+"use strict";
 
-   現在はデモ版です。
-   データはブラウザの localStorage に保存します。
-   将来 Supabase に接続しやすいよう、データ処理を分離しています。
+if (!authRequireLogin()) {
+  throw new Error("ログインが必要です。");
+}
 
-   主な機能
-   ・ダッシュボード
-   ・勤務表（月間／個人／日別）
-   ・スタッフ管理（追加／編集／削除／権限変更）
-   ・勤務種類管理
-   ・休暇・勤務希望申請
-   ・メッセージ
-   ・勤怠打刻
-   ・組織設定
-========================================================= */
+let organization = authGetOrganization();
+let currentStaff = authGetCurrentStaff();
+let selectedMonth = new Date().toISOString().slice(0, 7);
+let activePage = "dashboard";
 
-(() => {
-  "use strict";
+const $ = selector => document.querySelector(selector);
+const $$ = selector => [...document.querySelectorAll(selector)];
 
-  /* ---------------------------------------------------------
-     1. 初期設定・共通関数
-  --------------------------------------------------------- */
+function saveData() {
+  authSaveOrganization(organization);
+  organization = authGetOrganization();
+  currentStaff = authGetCurrentStaff();
+}
 
-  const $ = (selector, root = document) => root.querySelector(selector);
-  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+function uid() {
+  return "id_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
 
-  const today = new Date();
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;",
+    '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
 
-  const toDateKey = (date = new Date()) => {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    const d = String(date.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  };
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
-  const currentMonthKey = () => {
-    return toDateKey().slice(0, 7);
-  };
+function nowTime() {
+  return new Date().toISOString();
+}
 
-  const escapeHtml = (value) => {
-    return String(value ?? "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("'", "&#039;");
-  };
+function timeText(value) {
+  if (!value) return "－";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
+}
 
-  const formatDate = (dateString, options = {}) => {
-    if (!dateString) return "-";
+function dateText(value) {
+  if (!value) return "";
+  const d = new Date(value + "T00:00:00");
+  return `${d.getMonth() + 1}/${d.getDate()}（${["日","月","火","水","木","金","土"][d.getDay()]}）`;
+}
 
-    const date = new Date(`${dateString}T00:00:00`);
+function showToast(message) {
+  const toast = $("#toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  setTimeout(() => toast.classList.remove("show"), 2400);
+}
 
-    if (Number.isNaN(date.getTime())) return "-";
+function openModal(title, html) {
+  $("#modalTitle").textContent = title;
+  $("#modalBody").innerHTML = html;
+  $("#modalBackdrop").classList.add("open");
+}
 
-    return date.toLocaleDateString("ja-JP", {
-      year: options.year ? "numeric" : undefined,
-      month: "long",
-      day: "numeric",
-      weekday: options.weekday ? "short" : undefined
-    });
-  };
+function closeModal() {
+  $("#modalBackdrop").classList.remove("open");
+  $("#modalBody").innerHTML = "";
+}
 
-  const formatTime = (value) => {
-    if (!value) return "-";
+function isAdmin() {
+  return authIsAdmin(currentStaff);
+}
 
-    const date = new Date(value);
+function getStaff(id) {
+  return organization.staffs.find(s => s.id === id);
+}
 
-    if (Number.isNaN(date.getTime())) {
-      return String(value);
-    }
+function activeStaff() {
+  return organization.staffs.filter(s => s.active !== false);
+}
 
-    return date.toLocaleTimeString("ja-JP", {
-      hour: "2-digit",
-      minute: "2-digit"
-    });
-  };
+function shiftType(id) {
+  return organization.shiftTypes.find(t => t.id === id);
+}
 
-  const nowISO = () => new Date().toISOString();
-
-  const createId = () => {
-    if (typeof authCreateId === "function") {
-      return authCreateId();
-    }
-
-    return `id_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-  };
-
-  const getInitial = (name) => {
-    return String(name || "?").trim().charAt(0) || "?";
-  };
-
-  const getMonthDays = (monthString) => {
-    const [year, month] = monthString.split("-").map(Number);
-    return new Date(year, month, 0).getDate();
-  };
-
-  const isWeekend = (dateString) => {
-    const day = new Date(`${dateString}T00:00:00`).getDay();
-    return day === 0 || day === 6;
-  };
-
-  const showToast = (message) => {
-    const toast = $("#toast");
-
-    if (!toast) {
-      alert(message);
-      return;
-    }
-
-    toast.textContent = message;
-    toast.classList.add("show");
-
-    clearTimeout(showToast.timer);
-
-    showToast.timer = setTimeout(() => {
-      toast.classList.remove("show");
-    }, 2600);
-  };
-
-  const openModal = (title, content) => {
-    const backdrop = $("#modalBackdrop");
-    const titleElement = $("#modalTitle");
-    const bodyElement = $("#modalBody");
-
-    if (!backdrop || !bodyElement) return;
-
-    if (titleElement) titleElement.textContent = title;
-    bodyElement.innerHTML = content;
-
-    backdrop.classList.add("open");
-    document.body.classList.add("modal-open");
-  };
-
-  const closeModal = () => {
-    $("#modalBackdrop")?.classList.remove("open");
-    document.body.classList.remove("modal-open");
-  };
-
-  const getValue = (form, name) => {
-    const element = form.elements.namedItem(name);
-    return element ? element.value.trim() : "";
-  };
-
-  const getChecked = (form, name) => {
-    const element = form.elements.namedItem(name);
-    return Boolean(element?.checked);
-  };
-
-  /* ---------------------------------------------------------
-     2. ログイン確認・データ取得
-  --------------------------------------------------------- */
-
-  if (typeof authEnsureData === "function") {
-    authEnsureData();
-  }
-
-  if (typeof authRequireLogin === "function") {
-    if (!authRequireLogin()) return;
-  }
-
-  let data = typeof authReadData === "function"
-    ? authReadData()
-    : null;
-
-  if (!data) {
-    alert("データを読み込めませんでした。ログインし直してください。");
-    return;
-  }
-
-  data.staffs ||= [];
-  data.shiftTypes ||= [];
-  data.shifts ||= [];
-  data.requests ||= [];
-  data.messages ||= [];
-  data.attendances ||= [];
-
-  const session = typeof authGetSession === "function"
-    ? authGetSession()
-    : null;
-
-  let currentStaff = data.staffs.find(staff => staff.id === session?.staffId);
-
-  if (!currentStaff) {
-    alert("ログイン情報を確認できません。もう一度ログインしてください。");
-
-    if (typeof authLogout === "function") {
-      authLogout();
-    }
-
-    return;
-  }
-
-  let currentPage = "dashboard";
-  let selectedMonth = currentMonthKey();
-
-  const isAdmin = () => currentStaff?.role === "admin";
-
-  const requireAdmin = () => {
-    if (isAdmin()) return true;
-
-    showToast("この操作は管理者のみ利用できます。");
+function requireAdmin() {
+  if (!isAdmin()) {
+    showToast("管理者のみ利用できる機能です。");
     return false;
-  };
+  }
+  return true;
+}
 
-  const getStaff = (staffId) => {
-    return data.staffs.find(staff => staff.id === staffId);
-  };
+function refreshUserInfo() {
+  $("#sidebarOrgName").textContent = organization.name;
+  $("#sideUserName").textContent = currentStaff.name;
+  $("#sideUserRole").textContent = isAdmin() ? "管理者" : "スタッフ";
+  $("#sideAvatar").textContent = currentStaff.name.slice(0, 1);
+  $("#topUserName").textContent = currentStaff.name;
+  $("#welcomeName").textContent = currentStaff.name;
+  $("#settingsOrgName").value = organization.name;
+  $("#settingsIndustry").value = organization.industry || "その他";
+  $("#settingsAccountName").textContent = currentStaff.name;
+  $("#settingsAccountEmail").textContent = currentStaff.email || "未登録";
+  $("#settingsAccountRole").textContent = isAdmin() ? "管理者" : "スタッフ";
 
-  const getStaffName = (staffId, fallback = "削除済みスタッフ") => {
-    return getStaff(staffId)?.name || fallback;
-  };
+  $$(".admin-only").forEach(el => {
+    el.hidden = !isAdmin();
+  });
 
-  const getShiftType = (typeId) => {
-    return data.shiftTypes.find(type => type.id === typeId);
-  };
+  if (!isAdmin() && activePage === "staff") navigateTo("dashboard");
+  if (!isAdmin() && activePage === "types") navigateTo("dashboard");
+  if (!isAdmin() && activePage === "settings") navigateTo("dashboard");
+}
 
-  const getShiftTypeName = (shift) => {
-    const type = getShiftType(shift.typeId);
-    return type?.name || shift.typeName || shift.name || "未設定";
-  };
+function navigateTo(page) {
+  if (!$("#page-" + page)) return;
 
-  const getShiftStart = (shift) => {
-    const type = getShiftType(shift.typeId);
-    return shift.start || type?.start || "-";
-  };
+  if (!isAdmin() && ["staff", "types", "settings"].includes(page)) {
+    showToast("管理者のみ利用できる機能です。");
+    return;
+  }
 
-  const getShiftEnd = (shift) => {
-    const type = getShiftType(shift.typeId);
-    return shift.end || type?.end || "-";
-  };
+  activePage = page;
 
-  const saveData = (rerender = true) => {
-    if (typeof authSaveData === "function") {
-      authSaveData(data);
-    }
+  $$(".page").forEach(el => el.classList.remove("active"));
+  $("#page-" + page).classList.add("active");
 
-    currentStaff = getStaff(currentStaff.id) || currentStaff;
+  $$(".nav-item, .mobile-nav-item").forEach(el => {
+    el.classList.toggle("active", el.dataset.go === page);
+  });
 
-    if (rerender) {
-      renderAll();
-    }
-  };
-
-  /* ---------------------------------------------------------
-     3. 共通表示
-  --------------------------------------------------------- */
-
-  const pageTitles = {
+  const titles = {
     dashboard: "ダッシュボード",
-    schedule: "勤務表",
+    schedule: "シフト管理",
     attendance: "勤怠管理",
     staff: "スタッフ管理",
-    types: "勤務種類",
-    requests: "申請管理",
+    types: "シフト種類",
+    requests: "休暇申請",
     messages: "お知らせ",
     settings: "設定"
   };
 
-  const updateUserInformation = () => {
-    const name = currentStaff.name || "スタッフ";
-    const role = isAdmin() ? "管理者" : "スタッフ";
-    const initial = getInitial(name);
-
-    const setText = (id, value) => {
-      const element = document.getElementById(id);
-      if (element) element.textContent = value;
-    };
-
-    const setInitial = (id) => {
-      const element = document.getElementById(id);
-      if (element) element.textContent = initial;
-    };
-
-    setText("sideUserName", name);
-    setText("sideUserRole", role);
-    setText("topUserName", name);
-    setText("welcomeName", name);
-    setText("sidebarOrgName", data.organization?.name || data.orgName || "Shift+");
-
-    setInitial("sideAvatar");
-    setInitial("topAvatar");
-
-    const roleElements = $$("[data-admin-only]");
-
-    roleElements.forEach(element => {
-      element.hidden = !isAdmin();
-    });
-
-    const staffElements = $$("[data-staff-only]");
-
-    staffElements.forEach(element => {
-      element.hidden = isAdmin();
-    });
-  };
-
-  const updateClock = () => {
-    const now = new Date();
-
-    const timeElement = $("#clockTime");
-    const dateElement = $("#clockDate");
-
-    if (timeElement) {
-      timeElement.textContent = now.toLocaleTimeString("ja-JP", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit"
-      });
-    }
-
-    if (dateElement) {
-      dateElement.textContent = now.toLocaleDateString("ja-JP", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-        weekday: "long"
-      });
-    }
-  };
-
-  const navigateTo = (pageName) => {
-    const target = $(`#page-${pageName}`);
-
-    if (!target) return;
-
-    if (!isAdmin() && ["staff", "types", "settings"].includes(pageName)) {
-      if (pageName === "staff") {
-        // スタッフ本人の情報確認は可能
-      } else {
-        showToast("この画面は管理者のみ利用できます。");
-        return;
-      }
-    }
-
-    currentPage = pageName;
-
-    $$(".page").forEach(page => {
-      page.classList.toggle("active", page.id === `page-${pageName}`);
-    });
-
-    $$("[data-go]").forEach(button => {
-      button.classList.toggle("active", button.dataset.go === pageName);
-    });
-
-    const title = pageTitles[pageName] || "Shift+";
-
-    const pageTitle = $("#pageTitle");
-    const breadcrumb = $("#pageBreadcrumb");
-
-    if (pageTitle) pageTitle.textContent = title;
-    if (breadcrumb) breadcrumb.textContent = title;
-
-    if (pageName === "dashboard") renderDashboard();
-    if (pageName === "schedule") renderSchedule();
-    if (pageName === "attendance") renderAttendance();
-    if (pageName === "staff") renderStaff();
-    if (pageName === "types") renderTypes();
-    if (pageName === "requests") renderRequests();
-    if (pageName === "messages") renderMessages();
-    if (pageName === "settings") renderSettings();
-  };
-
-  /* ---------------------------------------------------------
-     4. ダッシュボード
-  --------------------------------------------------------- */
-
-  const renderDashboard = () => {
-    const todayKey = toDateKey();
-
-    const activeStaffs = data.staffs.filter(staff => staff.active !== false);
-
-    const todayShifts = data.shifts.filter(shift => shift.date === todayKey);
-
-    const todayAttendance = data.attendances.filter(item =>
-      item.date === todayKey &&
-      item.status !== "finished"
-    );
-
-    const pendingRequests = data.requests.filter(request =>
-      request.status === "pending"
-    );
-
-    const setNumber = (id, value) => {
-      const element = document.getElementById(id);
-      if (element) element.textContent = value;
-    };
-
-    setNumber("statStaff", activeStaffs.length);
-    setNumber("statShifts", todayShifts.length);
-    setNumber("statAttendance", todayAttendance.length);
-    setNumber("statRequests", pendingRequests.length);
-
-    const scheduleContainer = $("#todaySchedule");
-
-    if (scheduleContainer) {
-      if (!todayShifts.length) {
-        scheduleContainer.innerHTML = `
-          <div class="empty-state">
-            <p>本日の勤務予定はありません。</p>
-          </div>
-        `;
-      } else {
-        scheduleContainer.innerHTML = `
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>スタッフ</th>
-                  <th>勤務種類</th>
-                  <th>勤務時間</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${todayShifts.map(shift => `
-                  <tr>
-                    <td>${escapeHtml(
-                      getStaffName(shift.staffId, shift.staffName)
-                    )}</td>
-                    <td>${escapeHtml(getShiftTypeName(shift))}</td>
-                    <td>
-                      ${escapeHtml(getShiftStart(shift))}
-                      〜
-                      ${escapeHtml(getShiftEnd(shift))}
-                    </td>
-                  </tr>
-                `).join("")}
-              </tbody>
-            </table>
-          </div>
-        `;
-      }
-    }
-
-    const messageContainer = $("#dashboardMessages");
-
-    if (messageContainer) {
-      const messages = [...data.messages]
-        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-        .slice(0, 4);
-
-      messageContainer.innerHTML = messages.length
-        ? messages.map(message => `
-            <div class="message-item">
-              <strong>${escapeHtml(message.title)}</strong>
-              <p>${escapeHtml(message.body)}</p>
-              <small>
-                ${escapeHtml(message.authorName || "管理者")}
-                ・${formatDate((message.createdAt || "").slice(0, 10))}
-              </small>
-            </div>
-          `).join("")
-        : `<div class="empty-state">お知らせはありません。</div>`;
-    }
-  };
-
-  /* ---------------------------------------------------------
-     5. 勤務表
-  --------------------------------------------------------- */
-
-  const ensureScheduleControls = () => {
-    const monthInput = $("#scheduleMonth");
-
-    if (monthInput && !monthInput.value) {
-      monthInput.value = selectedMonth;
-    }
-
-    const staffFilter = $("#scheduleStaffFilter");
-
-    if (staffFilter) {
-      const previousValue = staffFilter.value;
-
-      staffFilter.innerHTML = `
-        <option value="all">すべてのスタッフ</option>
-        ${data.staffs
-          .filter(staff => staff.active !== false)
-          .map(staff => `
-            <option value="${escapeHtml(staff.id)}">
-              ${escapeHtml(staff.name)}
-            </option>
-          `).join("")}
-      `;
-
-      if (data.staffs.some(staff => staff.id === previousValue)) {
-        staffFilter.value = previousValue;
-      } else if (!isAdmin()) {
-        staffFilter.value = currentStaff.id;
-      }
-    }
-
-    const filterWrap = $("#scheduleStaffFilterWrap");
-
-    if (filterWrap) {
-      filterWrap.hidden = !isAdmin();
-    }
-
-    const addButton = $("#addShiftButton");
-
-    if (addButton) {
-      addButton.hidden = !isAdmin();
-    }
-  };
-
-  const ensureDailyDateControl = () => {
-    const toolbar = $("#page-schedule .page-toolbar");
-
-    if (!toolbar || $("#scheduleDay")) return;
-
-    const wrapper = document.createElement("div");
-    wrapper.className = "field-inline";
-    wrapper.id = "scheduleDayWrap";
-    wrapper.hidden = true;
-
-    wrapper.innerHTML = `
-      <label for="scheduleDay">表示する日</label>
-      <input type="date" id="scheduleDay">
-    `;
-
-    toolbar.appendChild(wrapper);
-
-    $("#scheduleDay").value = toDateKey();
-  };
-
-  const renderSchedule = () => {
-    ensureScheduleControls();
-    ensureDailyDateControl();
-
-    const monthInput = $("#scheduleMonth");
-
-    if (monthInput?.value) {
-      selectedMonth = monthInput.value;
-    }
-
-    const view = $("#scheduleView")?.value || "whole";
-    const filterStaff = $("#scheduleStaffFilter")?.value || "all";
-
-    const dailyWrap = $("#scheduleDayWrap");
-
-    if (dailyWrap) {
-      dailyWrap.hidden = view !== "daily";
-    }
-
-    const container =
-      $("#scheduleTable") ||
-      $("#scheduleContent") ||
-      $("#scheduleGrid");
-
-    if (!container) return;
-
-    if (view === "daily") {
-      renderDailySchedule(container);
-    } else if (view === "personal") {
-      renderPersonalSchedule(container, filterStaff);
-    } else {
-      renderWholeSchedule(container);
-    }
-  };
-
-  const getMonthlyShifts = () => {
-    return data.shifts.filter(shift =>
-      String(shift.date || "").startsWith(selectedMonth)
-    );
-  };
-
-  const renderWholeSchedule = (container) => {
-    const [year, month] = selectedMonth.split("-").map(Number);
-    const days = getMonthDays(selectedMonth);
-
-    const staffs = data.staffs.filter(staff => staff.active !== false);
-
-    if (!isAdmin()) {
-      const ownIndex = staffs.findIndex(staff => staff.id === currentStaff.id);
-      const ownStaff = staffs[ownIndex];
-      container.innerHTML = renderStaffMonthTable(ownStaff, days);
-      return;
-    }
-
-    if (!staffs.length) {
-      container.innerHTML = `<div class="empty-state">スタッフが登録されていません。</div>`;
-      return;
-    }
-
-    container.innerHTML = `
-      <div class="table-wrap">
-        <table class="schedule-table">
-          <thead>
-            <tr>
-              <th class="sticky-column">スタッフ</th>
-              ${Array.from({ length: days }, (_, index) => {
-                const day = index + 1;
-                const dateKey = `${selectedMonth}-${String(day).padStart(2, "0")}`;
-                const weekend = isWeekend(dateKey);
-
-                return `
-                  <th class="${weekend ? "schedule-day weekend" : "schedule-day"}">
-                    ${day}
-                  </th>
-                `;
-              }).join("")}
-            </tr>
-          </thead>
-          <tbody>
-            ${staffs.map(staff => `
-              <tr>
-                <th class="sticky-column table-name">
-                  ${escapeHtml(staff.name)}
-                </th>
-                ${Array.from({ length: days }, (_, index) => {
-                  const day = index + 1;
-                  const dateKey = `${selectedMonth}-${String(day).padStart(2, "0")}`;
-
-                  const shift = data.shifts.find(item =>
-                    item.staffId === staff.id && item.date === dateKey
-                  );
-
-                  return `
-                    <td class="schedule-cell"
-                        data-shift-cell="${escapeHtml(staff.id)}"
-                        data-date="${dateKey}">
-                      ${shift
-                        ? renderShiftCell(shift)
-                        : `<span class="shift-empty">－</span>`}
-                    </td>
-                  `;
-                }).join("")}
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
+  $("#pageTitle").textContent = titles[page] || page;
+  $("#pageBreadcrumb").textContent = "Shift+ / " + titles[page];
+
+  renderPage(page);
+}
+
+function renderPage(page) {
+  if (page === "dashboard") renderDashboard();
+  if (page === "schedule") renderSchedule();
+  if (page === "attendance") renderAttendance();
+  if (page === "staff") renderStaff();
+  if (page === "types") renderTypes();
+  if (page === "requests") renderRequests();
+  if (page === "messages") renderMessages();
+  if (page === "settings") refreshUserInfo();
+}
+
+function renderAll() {
+  refreshUserInfo();
+  renderDashboard();
+  renderSchedule();
+  renderAttendance();
+  renderStaff();
+  renderTypes();
+  renderRequests();
+  renderMessages();
+}
+
+function renderDashboard() {
+  const month = today().slice(0, 7);
+
+  $("#statStaff").textContent = activeStaff().length;
+  $("#statShifts").textContent = organization.shifts.filter(s => s.date.startsWith(month)).length;
+  $("#statAttendance").textContent = organization.attendances.filter(a => a.date === today() && a.clockIn).length;
+  $("#statRequests").textContent = organization.requests.filter(r => r.status === "申請中").length;
+
+  const shifts = organization.shifts
+    .filter(s => s.date === today())
+    .filter(s => isAdmin() || s.staffId === currentStaff.id)
+    .sort((a, b) => a.start.localeCompare(b.start));
+
+  $("#todaySchedule").innerHTML = shifts.length
+    ? shifts.map(s => {
+        const staff = getStaff(s.staffId);
+        const type = shiftType(s.typeId);
+        return `<div class="request-item">
+          <strong>${esc(staff?.name || s.staffName || "スタッフ")}</strong>
+          <small>${esc(type?.name || s.typeName || "勤務")}　${esc(s.start)}～${esc(s.end)}</small>
+        </div>`;
+      }).join("")
+    : `<div class="empty-state">本日の勤務予定はありません。</div>`;
+
+  const messages = organization.messages.slice().sort((a, b) =>
+    (b.createdAt || "").localeCompare(a.createdAt || "")
+  ).slice(0, 4);
+
+  $("#dashboardMessages").innerHTML = messages.length
+    ? messages.map(m => `<div class="message-item">
+        <strong>${esc(m.title)}</strong>
+        <p>${esc(m.body)}</p>
+        <small>${esc(m.createdAt ? new Date(m.createdAt).toLocaleDateString("ja-JP") : "")}</small>
+      </div>`).join("")
+    : `<div class="empty-state">お知らせはありません。</div>`;
+}
+
+function renderStaff() {
+  if (!isAdmin()) return;
+
+  $("#staffContent").innerHTML = `
+    <table>
+      <thead><tr>
+        <th>スタッフ名</th><th>メールアドレス</th><th>権限</th><th>状態</th><th>操作</th>
+      </tr></thead>
+      <tbody>
+        ${activeStaff().map(s => `
+          <tr>
+            <td class="table-name">${esc(s.name)}</td>
+            <td>${esc(s.email || "未登録")}</td>
+            <td><span class="role-chip ${s.role === "admin" ? "role-admin" : "role-staff"}">${s.role === "admin" ? "管理者" : "スタッフ"}</span></td>
+            <td><span class="status-chip status-active">有効</span></td>
+            <td>
+              <button class="button secondary small" data-edit-staff="${s.id}">編集</button>
+              <button class="button danger small" data-delete-staff="${s.id}" ${s.id === currentStaff.id ? "disabled" : ""}>削除</button>
+            </td>
+          </tr>`).join("")}
+      </tbody>
+    </table>`;
+}
+
+function staffForm(staff = null) {
+  const editing = !!staff;
+
+  openModal(editing ? "スタッフ編集" : "スタッフ登録", `
+    <form id="staffForm">
+      <div class="form-field">
+        <label class="field-label">スタッフ名</label>
+        <input name="name" required maxlength="40" value="${esc(staff?.name || "")}">
       </div>
-    `;
-
-    if (isAdmin()) {
-      $$("[data-shift-cell]", container).forEach(cell => {
-        cell.addEventListener("click", () => {
-          openShiftForm(null, cell.dataset.shiftCell, cell.dataset.date);
-        });
-      });
-    }
-  };
-
-  const renderStaffMonthTable = (staff, days) => {
-    if (!staff) {
-      return `<div class="empty-state">スタッフ情報がありません。</div>`;
-    }
-
-    return `
-      <div class="table-wrap">
-        <table class="schedule-table">
-          <thead>
-            <tr>
-              <th>日付</th>
-              <th>勤務種類</th>
-              <th>勤務時間</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${Array.from({ length: days }, (_, index) => {
-              const day = index + 1;
-              const dateKey = `${selectedMonth}-${String(day).padStart(2, "0")}`;
-
-              const shift = data.shifts.find(item =>
-                item.staffId === staff.id && item.date === dateKey
-              );
-
-              return `
-                <tr>
-                  <td>${day}日</td>
-                  <td>${shift ? escapeHtml(getShiftTypeName(shift)) : "－"}</td>
-                  <td>
-                    ${shift
-                      ? `${escapeHtml(getShiftStart(shift))}〜${escapeHtml(getShiftEnd(shift))}`
-                      : "－"}
-                  </td>
-                </tr>
-              `;
-            }).join("")}
-          </tbody>
-        </table>
+      <div class="form-field">
+        <label class="field-label">メールアドレス（任意）</label>
+        <input name="email" type="email" value="${esc(staff?.email || "")}" placeholder="未入力でも登録できます">
       </div>
-    `;
-  };
-
-  const renderPersonalSchedule = (container, filterStaff) => {
-    const staffId = isAdmin() && filterStaff !== "all"
-      ? filterStaff
-      : currentStaff.id;
-
-    const staff = getStaff(staffId);
-
-    const days = getMonthDays(selectedMonth);
-
-    container.innerHTML = renderStaffMonthTable(staff, days);
-  };
-
-  const renderDailySchedule = (container) => {
-    const selectedDate = $("#scheduleDay")?.value || toDateKey();
-
-    const shifts = data.shifts.filter(shift => shift.date === selectedDate);
-
-    const staffs = data.staffs.filter(staff => staff.active !== false);
-
-    const visibleStaffs = isAdmin()
-      ? staffs
-      : staffs.filter(staff => staff.id === currentStaff.id);
-
-    container.innerHTML = `
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>スタッフ</th>
-              <th>勤務種類</th>
-              <th>開始</th>
-              <th>終了</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${visibleStaffs.map(staff => {
-              const shift = shifts.find(item => item.staffId === staff.id);
-
-              return `
-                <tr>
-                  <td>${escapeHtml(staff.name)}</td>
-                  <td>${shift ? escapeHtml(getShiftTypeName(shift)) : "－"}</td>
-                  <td>${shift ? escapeHtml(getShiftStart(shift)) : "－"}</td>
-                  <td>${shift ? escapeHtml(getShiftEnd(shift)) : "－"}</td>
-                </tr>
-              `;
-            }).join("")}
-          </tbody>
-        </table>
+      <div class="form-field">
+        <label class="field-label">権限</label>
+        <select name="role">
+          <option value="staff" ${staff?.role !== "admin" ? "selected" : ""}>スタッフ</option>
+          <option value="admin" ${staff?.role === "admin" ? "selected" : ""}>管理者</option>
+        </select>
       </div>
-      ${isAdmin()
-        ? `<button class="button primary" id="dailyAddShift">勤務を追加</button>`
-        : ""}
-    `;
-
-    $("#dailyAddShift")?.addEventListener("click", () => {
-      openShiftForm(null, "", selectedDate);
-    });
-  };
-
-  const renderShiftCell = (shift) => {
-    const type = getShiftType(shift.typeId);
-    const color = type?.color || "#dbeafe";
-
-    return `
-      <div class="shift-cell"
-           style="background:${escapeHtml(color)}">
-        <strong>${escapeHtml(getShiftTypeName(shift))}</strong>
-        <small>
-          ${escapeHtml(getShiftStart(shift))}
-          -
-          ${escapeHtml(getShiftEnd(shift))}
-        </small>
+      <div class="form-actions">
+        <button type="button" class="button secondary" id="cancelModal">キャンセル</button>
+        <button class="button primary" type="submit">保存する</button>
       </div>
-    `;
-  };
+    </form>
+  `);
 
-  const openShiftForm = (shiftId = null, staffId = "", date = toDateKey()) => {
-    if (!requireAdmin()) return;
+  $("#cancelModal").onclick = closeModal;
 
-    const shift = shiftId
-      ? data.shifts.find(item => item.id === shiftId)
-      : null;
-
-    const selectedStaff = shift?.staffId || staffId;
-    const selectedDate = shift?.date || date;
-
-    const activeStaffs = data.staffs.filter(staff => staff.active !== false);
-
-    const staffOptions = activeStaffs.map(staff => `
-      <option value="${escapeHtml(staff.id)}"
-        ${staff.id === selectedStaff ? "selected" : ""}>
-        ${escapeHtml(staff.name)}
-      </option>
-    `).join("");
-
-    const typeOptions = data.shiftTypes.map(type => `
-      <option value="${escapeHtml(type.id)}"
-        ${type.id === shift?.typeId ? "selected" : ""}>
-        ${escapeHtml(type.name)}
-      </option>
-    `).join("");
-
-    openModal(shift ? "勤務を編集" : "勤務を登録", `
-      <form id="shiftForm" class="modal-form">
-        <label>
-          スタッフ
-          <select name="staffId" required>
-            <option value="">選択してください</option>
-            ${staffOptions}
-          </select>
-        </label>
-
-        <label>
-          日付
-          <input type="date" name="date"
-            value="${escapeHtml(selectedDate)}" required>
-        </label>
-
-        <label>
-          勤務種類
-          <select name="typeId" required>
-            <option value="">選択してください</option>
-            ${typeOptions}
-          </select>
-        </label>
-
-        <div class="modal-actions">
-          ${shift
-            ? `<button type="button" class="button danger" id="deleteShift">削除</button>`
-            : ""}
-          <button type="button" class="button secondary" data-close-modal>キャンセル</button>
-          <button type="submit" class="button primary">保存する</button>
-        </div>
-      </form>
-    `);
-
-    $("#shiftForm")?.addEventListener("submit", event => {
-      event.preventDefault();
-
-      const form = event.currentTarget;
-      const newStaffId = getValue(form, "staffId");
-      const newDate = getValue(form, "date");
-      const typeId = getValue(form, "typeId");
-
-      if (!newStaffId || !newDate || !typeId) {
-        showToast("必要な項目を入力してください。");
-        return;
-      }
-
-      const duplicate = data.shifts.find(item =>
-        item.id !== shiftId &&
-        item.staffId === newStaffId &&
-        item.date === newDate
-      );
-
-      if (duplicate) {
-        showToast("同じスタッフ・同じ日付の勤務が登録されています。");
-        return;
-      }
-
-      const type = getShiftType(typeId);
-
-      if (shift) {
-        shift.staffId = newStaffId;
-        shift.staffName = getStaffName(newStaffId);
-        shift.date = newDate;
-        shift.typeId = typeId;
-        shift.typeName = type?.name || "";
-      } else {
-        data.shifts.push({
-          id: createId(),
-          staffId: newStaffId,
-          staffName: getStaffName(newStaffId),
-          date: newDate,
-          typeId,
-          typeName: type?.name || "",
-          createdAt: nowISO()
-        });
-      }
-
-      closeModal();
-      saveData();
-      showToast("勤務を保存しました。");
-    });
-
-    $("#deleteShift")?.addEventListener("click", () => {
-      if (!confirm("この勤務を削除しますか？")) return;
-
-      data.shifts = data.shifts.filter(item => item.id !== shiftId);
-
-      closeModal();
-      saveData();
-      showToast("勤務を削除しました。");
-    });
-  };
-
-  /* ---------------------------------------------------------
-     6. スタッフ管理
-  --------------------------------------------------------- */
-
-  const renderStaff = () => {
-    const container = $("#staffTable") || $("#staffContent");
-
-    if (!container) return;
-
-    const staffs = isAdmin()
-      ? data.staffs
-      : data.staffs.filter(staff => staff.id === currentStaff.id);
-
-    const addButton = $("#addStaffButton");
-
-    if (addButton) {
-      addButton.hidden = !isAdmin();
-    }
-
-    container.innerHTML = `
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>スタッフ名</th>
-              <th>メールアドレス</th>
-              <th>部署</th>
-              <th>権限</th>
-              <th>状態</th>
-              ${isAdmin() ? "<th>操作</th>" : ""}
-            </tr>
-          </thead>
-          <tbody>
-            ${staffs.map(staff => `
-              <tr>
-                <td class="table-name">${escapeHtml(staff.name)}</td>
-                <td>${escapeHtml(staff.email || "未登録")}</td>
-                <td>${escapeHtml(staff.department || "－")}</td>
-                <td>
-                  <span class="role-chip ${staff.role === "admin" ? "role-admin" : "role-staff"}">
-                    ${staff.role === "admin" ? "管理者" : "スタッフ"}
-                  </span>
-                </td>
-                <td>
-                  <span class="status-chip ${staff.active === false ? "status-inactive" : "status-active"}">
-                    ${staff.active === false ? "停止中" : "有効"}
-                  </span>
-                </td>
-                ${isAdmin() ? `
-                  <td>
-                    <button class="button small secondary"
-                      data-edit-staff="${escapeHtml(staff.id)}">
-                      編集
-                    </button>
-                    <button class="button small danger"
-                      data-delete-staff="${escapeHtml(staff.id)}">
-                      削除
-                    </button>
-                  </td>
-                ` : ""}
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      </div>
-    `;
-
-    $$("[data-edit-staff]", container).forEach(button => {
-      button.addEventListener("click", () => {
-        openStaffForm(button.dataset.editStaff);
-      });
-    });
-
-    $$("[data-delete-staff]", container).forEach(button => {
-      button.addEventListener("click", () => {
-        deleteStaff(button.dataset.deleteStaff);
-      });
-    });
-  };
-
-  const openStaffForm = (staffId = null) => {
-    if (!requireAdmin()) return;
-
-    const staff = staffId ? getStaff(staffId) : null;
-
-    openModal(staff ? "スタッフ情報を編集" : "スタッフを追加", `
-      <form id="staffForm" class="modal-form">
-        <label>
-          スタッフ名
-          <input type="text" name="name"
-            value="${escapeHtml(staff?.name || "")}"
-            placeholder="例：山田 太郎" required>
-        </label>
-
-        <label>
-          メールアドレス
-          <input type="email" name="email"
-            value="${escapeHtml(staff?.email || "")}"
-            placeholder="任意">
-          <small>メールアドレスは登録しなくても利用できます。</small>
-        </label>
-
-        <label>
-          部署・所属
-          <input type="text" name="department"
-            value="${escapeHtml(staff?.department || "")}"
-            placeholder="例：寄宿舎">
-        </label>
-
-        <label>
-          権限
-          <select name="role">
-            <option value="staff" ${staff?.role !== "admin" ? "selected" : ""}>
-              スタッフ
-            </option>
-            <option value="admin" ${staff?.role === "admin" ? "selected" : ""}>
-              管理者
-            </option>
-          </select>
-        </label>
-
-        <label>
-          利用状態
-          <select name="active">
-            <option value="true" ${staff?.active !== false ? "selected" : ""}>
-              有効
-            </option>
-            <option value="false" ${staff?.active === false ? "selected" : ""}>
-              停止中
-            </option>
-          </select>
-        </label>
-
-        <div class="modal-actions">
-          <button type="button" class="button secondary" data-close-modal>
-            キャンセル
-          </button>
-          <button type="submit" class="button primary">
-            保存する
-          </button>
-        </div>
-      </form>
-    `);
-
-    $("#staffForm")?.addEventListener("submit", event => {
-      event.preventDefault();
-
-      const form = event.currentTarget;
-
-      const name = getValue(form, "name");
-      const email = getValue(form, "email");
-      const department = getValue(form, "department");
-      const role = getValue(form, "role");
-      const active = getValue(form, "active") === "true";
-
-      if (!name) {
-        showToast("スタッフ名を入力してください。");
-        return;
-      }
-
-      if (email) {
-        const duplicateEmail = data.staffs.find(item =>
-          item.id !== staffId &&
-          String(item.email || "").toLowerCase() === email.toLowerCase()
-        );
-
-        if (duplicateEmail) {
-          showToast("このメールアドレスは既に登録されています。");
-          return;
-        }
-      }
-
-      if (staff) {
-        if (
-          staff.role === "admin" &&
-          role !== "admin" &&
-          data.staffs.filter(item => item.role === "admin" && item.active !== false).length <= 1
-        ) {
-          showToast("最後の管理者の権限は変更できません。");
-          return;
-        }
-
-        if (staff.id === currentStaff.id && !active) {
-          showToast("ログイン中のアカウントは停止できません。");
-          return;
-        }
-
-        staff.name = name;
-        staff.email = email;
-        staff.department = department;
-        staff.role = role;
-        staff.active = active;
-      } else {
-        data.staffs.push({
-          id: createId(),
-          organizationId: currentStaff.organizationId,
-          name,
-          email,
-          department,
-          role,
-          active,
-          createdAt: nowISO()
-        });
-      }
-
-      closeModal();
-      saveData();
-      showToast("スタッフ情報を保存しました。");
-    });
-  };
-
-  const deleteStaff = (staffId) => {
-    if (!requireAdmin()) return;
-
-    const staff = getStaff(staffId);
-
-    if (!staff) return;
-
-    if (staff.id === currentStaff.id) {
-      showToast("ログイン中のアカウントは削除できません。");
-      return;
-    }
-
-    const activeAdmins = data.staffs.filter(item =>
-      item.role === "admin" && item.active !== false
-    );
-
-    if (staff.role === "admin" && activeAdmins.length <= 1) {
-      showToast("最後の管理者は削除できません。");
-      return;
-    }
-
-    const message =
-      `${staff.name} を削除しますか？\n\n` +
-      "過去の勤務表や勤怠記録は履歴として残ります。";
-
-    if (!confirm(message)) return;
-
-    data.staffs = data.staffs.filter(item => item.id !== staffId);
-
-    // 勤務表・勤怠履歴は削除せず、スタッフ名を記録して残す
-    data.shifts.forEach(item => {
-      if (item.staffId === staffId) {
-        item.staffName = staff.name;
-      }
-    });
-
-    data.attendances.forEach(item => {
-      if (item.staffId === staffId) {
-        item.staffName = staff.name;
-      }
-    });
-
-    data.requests.forEach(item => {
-      if (item.staffId === staffId) {
-        item.staffName = staff.name;
-      }
-    });
-
-    saveData();
-    showToast("スタッフを削除しました。");
-  };
-
-  /* ---------------------------------------------------------
-     7. 勤務種類管理
-  --------------------------------------------------------- */
-
-  const getDurationMinutes = (start, end) => {
-    if (!start || !end) return 0;
-
-    const [startHour, startMinute] = start.split(":").map(Number);
-    const [endHour, endMinute] = end.split(":").map(Number);
-
-    const startTotal = startHour * 60 + startMinute;
-    let endTotal = endHour * 60 + endMinute;
-
-    if (endTotal <= startTotal) {
-      endTotal += 1440;
-    }
-
-    return endTotal - startTotal;
-  };
-
-  const getAutomaticBreakMinutes = (start, end) => {
-    const duration = getDurationMinutes(start, end);
-
-    if (duration < 360) return 0;
-    if (duration < 420) return 45;
-
-    return 60;
-  };
-
-  const renderTypes = () => {
-    const container = $("#typeGrid") || $("#typesContent");
-
-    if (!container) return;
-
-    const addButton = $("#addTypeButton");
-
-    if (addButton) {
-      addButton.hidden = !isAdmin();
-    }
-
-    if (!isAdmin()) {
-      container.innerHTML = `
-        <div class="empty-state">
-          勤務種類の管理は管理者のみ利用できます。
-        </div>
-      `;
-      return;
-    }
-
-    if (!data.shiftTypes.length) {
-      container.innerHTML = `
-        <div class="empty-state">
-          勤務種類が登録されていません。
-        </div>
-      `;
-      return;
-    }
-
-    container.innerHTML = `
-      <div class="type-grid">
-        ${data.shiftTypes.map(type => `
-          <article class="type-card">
-            <div class="type-color-bar"
-              style="background:${escapeHtml(type.color || "#dbeafe")}"></div>
-
-            <div class="type-detail">
-              <h3>${escapeHtml(type.name)}</h3>
-
-              <div class="type-time">
-                ${escapeHtml(type.start || "--:--")}
-                〜
-                ${escapeHtml(type.end || "--:--")}
-              </div>
-
-              <p>
-                休憩時間：
-                ${Number(type.breakMinutes || 0)}分
-              </p>
-
-              <p>
-                ${type.breakMode === "auto" ? "自動設定" : "手動設定"}
-              </p>
-
-              <div class="type-card-actions">
-                <button class="button small secondary"
-                  data-edit-type="${escapeHtml(type.id)}">
-                  編集
-                </button>
-                <button class="button small danger"
-                  data-delete-type="${escapeHtml(type.id)}">
-                  削除
-                </button>
-              </div>
-            </div>
-          </article>
-        `).join("")}
-      </div>
-    `;
-
-    $$("[data-edit-type]", container).forEach(button => {
-      button.addEventListener("click", () => {
-        openTypeForm(button.dataset.editType);
-      });
-    });
-
-    $$("[data-delete-type]", container).forEach(button => {
-      button.addEventListener("click", () => {
-        deleteType(button.dataset.deleteType);
-      });
-    });
-  };
-
-  const openTypeForm = (typeId = null) => {
-    if (!requireAdmin()) return;
-
-    const type = typeId ? getShiftType(typeId) : null;
-
-    const start = type?.start || "09:00";
-    const end = type?.end || "18:00";
-
-    // 既存データに設定方法がない場合は、現在の休憩時間を維持するため手動扱い
-    const breakMode = type?.breakMode || (type ? "manual" : "auto");
-
-    const initialBreak = type
-      ? Number(type.breakMinutes || 0)
-      : getAutomaticBreakMinutes(start, end);
-
-    openModal(type ? "勤務種類を編集" : "勤務種類を追加", `
-      <form id="typeForm" class="modal-form type-form">
-        <div class="type-form-section">
-          <h3>基本情報</h3>
-
-          <div class="type-form-grid">
-            <label>
-              勤務種類名
-              <input type="text" name="name"
-                value="${escapeHtml(type?.name || "")}"
-                placeholder="例：早番" required>
-            </label>
-
-            <label>
-              表示色
-              <input type="color" name="color"
-                value="${escapeHtml(type?.color || "#dbeafe")}">
-            </label>
-
-            <label>
-              勤務開始
-              <input type="time" name="start"
-                value="${escapeHtml(start)}" required>
-            </label>
-
-            <label>
-              勤務終了
-              <input type="time" name="end"
-                value="${escapeHtml(end)}" required>
-            </label>
-          </div>
-        </div>
-
-        <div class="type-form-section">
-          <h3>休憩時間の設定</h3>
-
-          <p class="break-help">
-            勤務時間に応じて休憩時間を自動設定できます。
-          </p>
-
-          <div class="break-help">
-            ・6時間未満：0分<br>
-            ・6時間以上7時間未満：45分<br>
-            ・7時間以上：60分
-          </div>
-
-          <label>
-            休憩時間の設定方法
-            <select name="breakMode" id="breakMode">
-              <option value="auto" ${breakMode === "auto" ? "selected" : ""}>
-                自動設定
-              </option>
-              <option value="manual" ${breakMode === "manual" ? "selected" : ""}>
-                手動設定
-              </option>
-            </select>
-          </label>
-
-          <label class="break-manual" id="breakManualWrap">
-            休憩時間（分）
-            <input type="number" name="breakMinutes"
-              id="breakMinutes"
-              min="0" max="1440" step="1"
-              value="${initialBreak}">
-          </label>
-
-          <p class="break-help" id="breakPreview"></p>
-        </div>
-
-        <div class="type-preview">
-          <div class="type-preview-bar"
-            id="typePreviewBar"
-            style="background:${escapeHtml(type?.color || "#dbeafe")}"></div>
-          <div>
-            <strong id="typePreviewName">
-              ${escapeHtml(type?.name || "勤務種類名")}
-            </strong>
-            <p id="typePreviewTime">
-              ${escapeHtml(start)} 〜 ${escapeHtml(end)}
-            </p>
-          </div>
-        </div>
-
-        <div class="modal-actions">
-          <button type="button" class="button secondary" data-close-modal>
-            キャンセル
-          </button>
-          <button type="submit" class="button primary">
-            保存する
-          </button>
-        </div>
-      </form>
-    `);
-
-    const form = $("#typeForm");
-
-    const nameInput = form.elements.namedItem("name");
-    const startInput = form.elements.namedItem("start");
-    const endInput = form.elements.namedItem("end");
-    const colorInput = form.elements.namedItem("color");
-    const modeInput = form.elements.namedItem("breakMode");
-    const breakInput = form.elements.namedItem("breakMinutes");
-
-    const updateTypePreview = () => {
-      const name = nameInput.value || "勤務種類名";
-      const startValue = startInput.value;
-      const endValue = endInput.value;
-      const color = colorInput.value;
-
-      $("#typePreviewName").textContent = name;
-      $("#typePreviewTime").textContent = `${startValue} 〜 ${endValue}`;
-      $("#typePreviewBar").style.background = color;
-    };
-
-    const updateBreakDisplay = () => {
-      const automatic = getAutomaticBreakMinutes(
-        startInput.value,
-        endInput.value
-      );
-
-      const manual = modeInput.value === "manual";
-
-      $("#breakManualWrap").hidden = !manual;
-      breakInput.disabled = !manual;
-
-      if (!manual) {
-        breakInput.value = automatic;
-      }
-
-      const duration = getDurationMinutes(
-        startInput.value,
-        endInput.value
-      );
-
-      const hours = Math.floor(duration / 60);
-      const minutes = duration % 60;
-
-      $("#breakPreview").textContent =
-        `勤務時間：約${hours}時間${minutes}分 ／ ` +
-        `設定される休憩時間：${manual ? breakInput.value : automatic}分`;
-    };
-
-    [nameInput, startInput, endInput, colorInput].forEach(input => {
-      input.addEventListener("input", updateTypePreview);
-    });
-
-    [startInput, endInput, modeInput, breakInput].forEach(input => {
-      input.addEventListener("input", updateBreakDisplay);
-      input.addEventListener("change", updateBreakDisplay);
-    });
-
-    updateTypePreview();
-    updateBreakDisplay();
-
-    form.addEventListener("submit", event => {
-      event.preventDefault();
-
-      const name = getValue(form, "name");
-      const startValue = getValue(form, "start");
-      const endValue = getValue(form, "end");
-      const color = getValue(form, "color");
-      const mode = getValue(form, "breakMode");
-
-      const breakMinutes = mode === "auto"
-        ? getAutomaticBreakMinutes(startValue, endValue)
-        : Number(getValue(form, "breakMinutes"));
-
-      if (!name || !startValue || !endValue) {
-        showToast("必要な項目を入力してください。");
-        return;
-      }
-
-      if (!Number.isFinite(breakMinutes) || breakMinutes < 0 || breakMinutes > 1440) {
-        showToast("休憩時間は0〜1440分で入力してください。");
-        return;
-      }
-
-      if (type) {
-        type.name = name;
-        type.start = startValue;
-        type.end = endValue;
-        type.color = color;
-        type.breakMode = mode;
-        type.breakMinutes = breakMinutes;
-      } else {
-        data.shiftTypes.push({
-          id: createId(),
-          name,
-          start: startValue,
-          end: endValue,
-          color,
-          breakMode: mode,
-          breakMinutes,
-          createdAt: nowISO()
-        });
-      }
-
-      closeModal();
-      saveData();
-      showToast("勤務種類を保存しました。");
-    });
-  };
-
-  const deleteType = (typeId) => {
-    if (!requireAdmin()) return;
-
-    const type = getShiftType(typeId);
-
-    if (!type) return;
-
-    const used = data.shifts.some(shift => shift.typeId === typeId);
-
-    if (used) {
-      showToast("勤務表で使用されているため削除できません。");
-      return;
-    }
-
-    if (!confirm(`${type.name} を削除しますか？`)) return;
-
-    data.shiftTypes = data.shiftTypes.filter(item => item.id !== typeId);
-
-    saveData();
-    showToast("勤務種類を削除しました。");
-  };
-
-  /* ---------------------------------------------------------
-     8. 休暇・勤務希望申請
-  --------------------------------------------------------- */
-
-  const renderRequests = () => {
-    const container = $("#requestsList") || $("#requestsContent");
-
-    if (!container) return;
-
-    const requests = isAdmin()
-      ? data.requests
-      : data.requests.filter(request => request.staffId === currentStaff.id);
-
-    const sorted = [...requests].sort((a, b) =>
-      new Date(b.createdAt) - new Date(a.createdAt)
-    );
-
-    container.innerHTML = sorted.length
-      ? sorted.map(request => `
-          <div class="request-item">
-            <div>
-              <strong>${escapeHtml(request.staffName || getStaffName(request.staffId))}</strong>
-              <p>
-                ${escapeHtml(request.requestType || "申請")}
-                ・${escapeHtml(request.date || "")}
-              </p>
-              <p>${escapeHtml(request.note || "")}</p>
-              <small>${formatDate((request.createdAt || "").slice(0, 10))}</small>
-            </div>
-
-            <div>
-              <span class="status-chip ${
-                request.status === "approved"
-                  ? "status-active"
-                  : request.status === "rejected"
-                    ? "status-inactive"
-                    : ""
-              }">
-                ${
-                  request.status === "approved"
-                    ? "承認"
-                    : request.status === "rejected"
-                      ? "却下"
-                      : "確認待ち"
-                }
-              </span>
-
-              ${isAdmin() && request.status === "pending" ? `
-                <div class="request-actions">
-                  <button class="button small primary"
-                    data-request-approve="${escapeHtml(request.id)}">
-                    承認
-                  </button>
-                  <button class="button small danger"
-                    data-request-reject="${escapeHtml(request.id)}">
-                    却下
-                  </button>
-                </div>
-              ` : ""}
-            </div>
-          </div>
-        `).join("")
-      : `<div class="empty-state">申請はありません。</div>`;
-
-    $$("[data-request-approve]", container).forEach(button => {
-      button.addEventListener("click", () => {
-        updateRequestStatus(button.dataset.requestApprove, "approved");
-      });
-    });
-
-    $$("[data-request-reject]", container).forEach(button => {
-      button.addEventListener("click", () => {
-        updateRequestStatus(button.dataset.requestReject, "rejected");
-      });
-    });
-
-    const addButton = $("#addRequestButton");
-
-    if (addButton) {
-      addButton.hidden = false;
-    }
-  };
-
-  const openRequestForm = () => {
-    openModal("申請を作成", `
-      <form id="requestForm" class="modal-form">
-        <label>
-          申請の種類
-          <select name="requestType">
-            <option value="休暇希望">休暇希望</option>
-            <option value="勤務希望">勤務希望</option>
-            <option value="その他">その他</option>
-          </select>
-        </label>
-
-        <label>
-          希望日
-          <input type="date" name="date" value="${toDateKey()}" required>
-        </label>
-
-        <label>
-          備考
-          <textarea name="note" rows="4"
-            placeholder="申請内容を入力してください"></textarea>
-        </label>
-
-        <div class="modal-actions">
-          <button type="button" class="button secondary" data-close-modal>
-            キャンセル
-          </button>
-          <button type="submit" class="button primary">
-            申請する
-          </button>
-        </div>
-      </form>
-    `);
-
-    $("#requestForm")?.addEventListener("submit", event => {
-      event.preventDefault();
-
-      const form = event.currentTarget;
-
-      const requestType = getValue(form, "requestType");
-      const date = getValue(form, "date");
-      const note = getValue(form, "note");
-
-      if (!date) {
-        showToast("希望日を入力してください。");
-        return;
-      }
-
-      data.requests.push({
-        id: createId(),
-        staffId: currentStaff.id,
-        staffName: currentStaff.name,
-        requestType,
-        date,
-        note,
-        status: "pending",
-        createdAt: nowISO()
-      });
-
-      closeModal();
-      saveData();
-      showToast("申請を送信しました。");
-    });
-  };
-
-  const updateRequestStatus = (requestId, status) => {
-    if (!requireAdmin()) return;
-
-    const request = data.requests.find(item => item.id === requestId);
-
-    if (!request) return;
-
-    request.status = status;
-    request.updatedAt = nowISO();
-
-    saveData();
-
-    showToast(status === "approved" ? "申請を承認しました。" : "申請を却下しました。");
-  };
-
-  /* ---------------------------------------------------------
-     9. メッセージ・お知らせ
-  --------------------------------------------------------- */
-
-  const renderMessages = () => {
-    const container = $("#messagesList") || $("#messagesContent");
-
-    if (!container) return;
-
-    const messages = [...data.messages].sort((a, b) =>
-      new Date(b.createdAt) - new Date(a.createdAt)
-    );
-
-    container.innerHTML = messages.length
-      ? messages.map(message => `
-          <div class="message-item">
-            <strong>${escapeHtml(message.title)}</strong>
-            <p>${escapeHtml(message.body)}</p>
-            <small>
-              ${escapeHtml(message.authorName || "管理者")}
-              ・${formatDate((message.createdAt || "").slice(0, 10))}
-            </small>
-            ${isAdmin() ? `
-              <button class="button small danger"
-                data-delete-message="${escapeHtml(message.id)}">
-                削除
-              </button>
-            ` : ""}
-          </div>
-        `).join("")
-      : `<div class="empty-state">お知らせはありません。</div>`;
-
-    const addButton = $("#addMessageButton");
-
-    if (addButton) {
-      addButton.hidden = !isAdmin();
-    }
-
-    $$("[data-delete-message]", container).forEach(button => {
-      button.addEventListener("click", () => {
-        deleteMessage(button.dataset.deleteMessage);
-      });
-    });
-  };
-
-  const openMessageForm = () => {
-    if (!requireAdmin()) return;
-
-    openModal("お知らせを作成", `
-      <form id="messageForm" class="modal-form">
-        <label>
-          タイトル
-          <input type="text" name="title"
-            placeholder="お知らせのタイトル" required>
-        </label>
-
-        <label>
-          内容
-          <textarea name="body" rows="6"
-            placeholder="お知らせの内容を入力してください"
-            required></textarea>
-        </label>
-
-        <div class="modal-actions">
-          <button type="button" class="button secondary" data-close-modal>
-            キャンセル
-          </button>
-          <button type="submit" class="button primary">
-            公開する
-          </button>
-        </div>
-      </form>
-    `);
-
-    $("#messageForm")?.addEventListener("submit", event => {
-      event.preventDefault();
-
-      const form = event.currentTarget;
-      const title = getValue(form, "title");
-      const body = getValue(form, "body");
-
-      if (!title || !body) {
-        showToast("タイトルと内容を入力してください。");
-        return;
-      }
-
-      data.messages.push({
-        id: createId(),
-        title,
-        body,
-        authorId: currentStaff.id,
-        authorName: currentStaff.name,
-        createdAt: nowISO()
-      });
-
-      closeModal();
-      saveData();
-      showToast("お知らせを公開しました。");
-    });
-  };
-
-  const deleteMessage = (messageId) => {
-    if (!requireAdmin()) return;
-
-    if (!confirm("このお知らせを削除しますか？")) return;
-
-    data.messages = data.messages.filter(item => item.id !== messageId);
-
-    saveData();
-    showToast("お知らせを削除しました。");
-  };
-
-  /* ---------------------------------------------------------
-     10. 勤怠管理・打刻
-  --------------------------------------------------------- */
-
-  const getTodayAttendance = (staffId = currentStaff.id) => {
-    return data.attendances.find(item =>
-      item.staffId === staffId &&
-      item.date === toDateKey()
-    );
-  };
-
-  const getAttendanceStatusText = (attendance) => {
-    if (!attendance) return "未出勤";
-    if (attendance.status === "working") return "勤務中";
-    if (attendance.status === "break") return "休憩中";
-    if (attendance.status === "finished") return "退勤済み";
-
-    return "未出勤";
-  };
-
-  const getAttendanceStatusClass = (attendance) => {
-    if (!attendance) return "status-inactive";
-    if (attendance.status === "working") return "status-active";
-    if (attendance.status === "break") return "status-inactive";
-    if (attendance.status === "finished") return "status-inactive";
-
-    return "";
-  };
-
-  const getBreakSummary = (attendance) => {
-    if (!attendance?.breaks?.length) return "0分";
-
-    let total = 0;
-
-    attendance.breaks.forEach(item => {
-      if (!item.start || !item.end) return;
-
-      total += Math.max(
-        0,
-        (new Date(item.end) - new Date(item.start)) / 60000
-      );
-    });
-
-    return `${Math.round(total)}分`;
-  };
-
-  const renderAttendance = () => {
-    const attendance = getTodayAttendance();
-
-    const statusElement = $("#attendanceStatus");
-    const inElement = $("#attendanceClockIn");
-    const outElement = $("#attendanceClockOut");
-    const breakStartElement = $("#attendanceBreakStart");
-    const breakEndElement = $("#attendanceBreakEnd");
-
-    if (statusElement) {
-      statusElement.textContent = getAttendanceStatusText(attendance);
-      statusElement.className =
-        `status-chip ${getAttendanceStatusClass(attendance)}`;
-    }
-
-    if (inElement) {
-      inElement.textContent = attendance?.clockIn
-        ? formatTime(attendance.clockIn)
-        : "--:--";
-    }
-
-    if (outElement) {
-      outElement.textContent = attendance?.clockOut
-        ? formatTime(attendance.clockOut)
-        : "--:--";
-    }
-
-    const isWorking = attendance?.status === "working";
-    const isBreak = attendance?.status === "break";
-    const isFinished = attendance?.status === "finished";
-
-    const clockInButton = $("#clockInButton");
-    const clockOutButton = $("#clockOutButton");
-    const breakStartButton = $("#breakStartButton");
-    const breakEndButton = $("#breakEndButton");
-
-    if (clockInButton) {
-      clockInButton.disabled = Boolean(attendance);
-    }
-
-    if (clockOutButton) {
-      clockOutButton.disabled = !isWorking;
-    }
-
-    if (breakStartButton) {
-      breakStartButton.disabled = !isWorking;
-    }
-
-    if (breakEndButton) {
-      breakEndButton.disabled = !isBreak;
-    }
-
-    const note = $("#attendanceNote");
-
-    if (note) {
-      if (!attendance) {
-        note.textContent = "出勤時に「出勤」ボタンを押してください。";
-      } else if (isWorking) {
-        note.textContent = "勤務中です。休憩または退勤を打刻できます。";
-      } else if (isBreak) {
-        note.textContent = "休憩中です。休憩が終わったら「休憩終了」を押してください。";
-      } else if (isFinished) {
-        note.textContent = "本日の勤怠は終了しています。";
-      }
-    }
-
-    const ownHistory = $("#attendanceHistory");
-
-    if (ownHistory) {
-      const history = data.attendances
-        .filter(item => item.staffId === currentStaff.id)
-        .sort((a, b) => b.date.localeCompare(a.date))
-        .slice(0, 10);
-
-      ownHistory.innerHTML = history.length
-        ? `
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>日付</th>
-                  <th>出勤</th>
-                  <th>退勤</th>
-                  <th>休憩</th>
-                  <th>状態</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${history.map(item => `
-                  <tr>
-                    <td>${escapeHtml(item.date)}</td>
-                    <td>${formatTime(item.clockIn)}</td>
-                    <td>${formatTime(item.clockOut)}</td>
-                    <td>${getBreakSummary(item)}</td>
-                    <td>${getAttendanceStatusText(item)}</td>
-                  </tr>
-                `).join("")}
-              </tbody>
-            </table>
-          </div>
-        `
-        : `<div class="empty-state">勤怠履歴はありません。</div>`;
-    }
-
-    renderAdminAttendance();
-  };
-
-  const renderAdminAttendance = () => {
-    const container =
-      $("#adminAttendanceList") ||
-      $("#attendanceAdminList");
-
-    if (!container) return;
-
-    const adminPanel = $("#adminAttendancePanel");
-
-    if (adminPanel) {
-      adminPanel.hidden = !isAdmin();
-    }
-
-    if (!isAdmin()) {
-      container.innerHTML = "";
-      return;
-    }
-
-    const todayKey = toDateKey();
-
-    const activeStaffs = data.staffs.filter(staff => staff.active !== false);
-
-    container.innerHTML = `
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>スタッフ</th>
-              <th>出勤</th>
-              <th>退勤</th>
-              <th>状態</th>
-              <th>休憩時間</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${activeStaffs.map(staff => {
-              const attendance = data.attendances.find(item =>
-                item.staffId === staff.id &&
-                item.date === todayKey
-              );
-
-              return `
-                <tr>
-                  <td>${escapeHtml(staff.name)}</td>
-                  <td>${formatTime(attendance?.clockIn)}</td>
-                  <td>${formatTime(attendance?.clockOut)}</td>
-                  <td>
-                    <span class="status-chip ${getAttendanceStatusClass(attendance)}">
-                      ${getAttendanceStatusText(attendance)}
-                    </span>
-                  </td>
-                  <td>${getBreakSummary(attendance)}</td>
-                </tr>
-              `;
-            }).join("")}
-          </tbody>
-        </table>
-      </div>
-      <p class="attendance-note">
-        管理者も打刻できるのはログイン中の本人のみです。
-      </p>
-    `;
-  };
-
-  const punch = (action) => {
-    const todayKey = toDateKey();
-
-    let attendance = getTodayAttendance();
-
-    if (action === "in") {
-      if (attendance) {
-        showToast("本日の出勤記録は既にあります。");
-        return;
-      }
-
-      attendance = {
-        id: createId(),
-        staffId: currentStaff.id,
-        staffName: currentStaff.name,
-        date: todayKey,
-        clockIn: nowISO(),
-        clockOut: null,
-        breaks: [],
-        status: "working"
-      };
-
-      data.attendances.push(attendance);
-    }
-
-    if (!attendance) {
-      showToast("先に出勤打刻をしてください。");
-      return;
-    }
-
-    if (action === "breakStart") {
-      if (attendance.status !== "working") {
-        showToast("休憩開始できる状態ではありません。");
-        return;
-      }
-
-      attendance.breaks ||= [];
-      attendance.breaks.push({
-        start: nowISO(),
-        end: null
-      });
-
-      attendance.status = "break";
-    }
-
-    if (action === "breakEnd") {
-      if (attendance.status !== "break") {
-        showToast("現在は休憩中ではありません。");
-        return;
-      }
-
-      const openBreak = [...(attendance.breaks || [])]
-        .reverse()
-        .find(item => item.start && !item.end);
-
-      if (openBreak) {
-        openBreak.end = nowISO();
-      }
-
-      attendance.status = "working";
-    }
-
-    if (action === "out") {
-      if (attendance.status === "break") {
-        showToast("先に休憩終了を打刻してください。");
-        return;
-      }
-
-      if (attendance.status !== "working") {
-        showToast("退勤できる状態ではありません。");
-        return;
-      }
-
-      attendance.clockOut = nowISO();
-      attendance.status = "finished";
-    }
-
-    saveData();
-
-    const messages = {
-      in: "出勤を記録しました。",
-      out: "退勤を記録しました。",
-      breakStart: "休憩開始を記録しました。",
-      breakEnd: "休憩終了を記録しました。"
-    };
-
-    showToast(messages[action] || "勤怠を記録しました。");
-  };
-
-  /* ---------------------------------------------------------
-     11. 設定
-  --------------------------------------------------------- */
-
-  const renderSettings = () => {
-    const form = $("#settingsForm");
-
-    if (!form) return;
-
-    const organization = data.organization || {};
-
-    const orgName = form.elements.namedItem("orgName");
-    const industry = form.elements.namedItem("industry");
-
-    if (orgName) {
-      orgName.value = organization.name || data.orgName || "";
-    }
-
-    if (industry) {
-      industry.value = organization.industry || data.industry || "";
-    }
-
-    const accountName = $("#settingsAccountName");
-    const accountEmail = $("#settingsAccountEmail");
-    const accountRole = $("#settingsAccountRole");
-
-    if (accountName) accountName.textContent = currentStaff.name || "";
-    if (accountEmail) accountEmail.textContent = currentStaff.email || "未登録";
-    if (accountRole) accountRole.textContent = isAdmin() ? "管理者" : "スタッフ";
-
-    form.querySelectorAll("input, select, textarea").forEach(element => {
-      element.disabled = !isAdmin();
-    });
-
-    const saveButton = form.querySelector('[type="submit"]');
-
-    if (saveButton) {
-      saveButton.hidden = !isAdmin();
-    }
-  };
-
-  const saveSettings = (event) => {
+  $("#staffForm").onsubmit = event => {
     event.preventDefault();
+    const fd = new FormData(event.currentTarget);
+    const name = String(fd.get("name")).trim();
+    const email = String(fd.get("email")).trim().toLowerCase();
+    const role = fd.get("role");
 
-    if (!requireAdmin()) return;
+    if (!name) return showToast("スタッフ名を入力してください。");
 
-    const form = event.currentTarget;
-
-    const name = getValue(form, "orgName");
-    const industry = getValue(form, "industry");
-
-    if (!name) {
-      showToast("組織名を入力してください。");
-      return;
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return showToast("メールアドレスの形式を確認してください。");
     }
 
-    data.organization ||= {};
-    data.organization.name = name;
-    data.organization.industry = industry;
+    const duplicate = email && organization.staffs.some(s =>
+      s.id !== staff?.id && s.active !== false && s.email === email
+    );
 
-    // 旧データ形式との互換性
-    data.orgName = name;
-    data.industry = industry;
+    if (duplicate) return showToast("このメールアドレスは既に登録されています。");
+
+    if (editing) {
+      staff.name = name;
+      staff.email = email;
+      staff.role = role;
+    } else {
+      organization.staffs.push({
+        id: uid(),
+        organizationId: organization.id,
+        name,
+        email,
+        role,
+        active: true,
+        createdAt: nowTime()
+      });
+    }
 
     saveData();
-
-    showToast("設定を保存しました。");
-  };
-
-  /* ---------------------------------------------------------
-     12. イベント登録
-  --------------------------------------------------------- */
-
-  const bindEvents = () => {
-    // ページ切り替え
-    $$("[data-go]").forEach(button => {
-      button.addEventListener("click", () => {
-        navigateTo(button.dataset.go);
-      });
-    });
-
-    // ログアウト
-    $("#logoutButton")?.addEventListener("click", () => {
-      if (!confirm("ログアウトしますか？")) return;
-
-      if (typeof authLogout === "function") {
-        authLogout();
-      } else {
-        location.href = "login.html";
-      }
-    });
-
-    // モーダルを閉じる
-    $("#modalClose")?.addEventListener("click", closeModal);
-
-    $("#modalBackdrop")?.addEventListener("click", event => {
-      if (event.target.id === "modalBackdrop") {
-        closeModal();
-      }
-    });
-
-    document.addEventListener("click", event => {
-      const closeButton = event.target.closest("[data-close-modal]");
-
-      if (closeButton) {
-        closeModal();
-      }
-    });
-
-    document.addEventListener("keydown", event => {
-      if (event.key === "Escape") {
-        closeModal();
-      }
-    });
-
-    // スタッフ追加
-    $("#addStaffButton")?.addEventListener("click", () => {
-      openStaffForm();
-    });
-
-    // 勤務種類追加
-    $("#addTypeButton")?.addEventListener("click", () => {
-      openTypeForm();
-    });
-
-    // 勤務追加
-    $("#addShiftButton")?.addEventListener("click", () => {
-      openShiftForm();
-    });
-
-    // 申請追加
-    $("#addRequestButton")?.addEventListener("click", openRequestForm);
-
-    // メッセージ追加
-    $("#addMessageButton")?.addEventListener("click", openMessageForm);
-
-    // 勤務表の表示切り替え
-    $("#scheduleMonth")?.addEventListener("change", () => {
-      selectedMonth = $("#scheduleMonth").value || currentMonthKey();
-      renderSchedule();
-    });
-
-    $("#scheduleView")?.addEventListener("change", renderSchedule);
-    $("#scheduleStaffFilter")?.addEventListener("change", renderSchedule);
-
-    document.addEventListener("change", event => {
-      if (event.target.id === "scheduleDay") {
-        renderSchedule();
-      }
-    });
-
-    // 勤怠打刻
-    $("#clockInButton")?.addEventListener("click", () => punch("in"));
-    $("#clockOutButton")?.addEventListener("click", () => punch("out"));
-    $("#breakStartButton")?.addEventListener("click", () => punch("breakStart"));
-    $("#breakEndButton")?.addEventListener("click", () => punch("breakEnd"));
-
-    // 設定保存
-    $("#settingsForm")?.addEventListener("submit", saveSettings);
-
-    // 日付表示の更新
-    updateClock();
-    setInterval(updateClock, 1000);
-  };
-
-  /* ---------------------------------------------------------
-     13. 全画面更新
-  --------------------------------------------------------- */
-
-  const renderAll = () => {
-    updateUserInformation();
-
-    renderDashboard();
-    renderSchedule();
-    renderAttendance();
-    renderStaff();
-    renderTypes();
-    renderRequests();
-    renderMessages();
-    renderSettings();
-  };
-
-  /* ---------------------------------------------------------
-     14. 起動
-  --------------------------------------------------------- */
-
-  const initialize = () => {
-    // 月表示の初期値
-    const monthInput = $("#scheduleMonth");
-
-    if (monthInput) {
-      monthInput.value = selectedMonth;
-    }
-
-    // 初期日付表示
-    const todayElement = $("#todayLabel");
-
-    if (todayElement) {
-      todayElement.textContent = formatDate(toDateKey(), {
-        weekday: true
-      });
-    }
-
-    bindEvents();
+    closeModal();
     renderAll();
-    navigateTo("dashboard");
+    showToast("スタッフ情報を保存しました。");
   };
+}
 
-  initialize();
+function deleteStaff(id) {
+  if (!requireAdmin()) return;
+  const staff = getStaff(id);
+  if (!staff || staff.id === currentStaff.id) return;
 
-})();
+  if (staff.role === "admin" &&
+      activeStaff().filter(s => s.role === "admin").length <= 1) {
+    return showToast("最後の管理者は削除できません。");
+  }
+
+  if (!confirm(`${staff.name} さんを削除しますか？\n過去の勤務記録は残ります。`)) return;
+
+  staff.active = false;
+  staff.deletedAt = nowTime();
+  saveData();
+  renderAll();
+  showToast("スタッフを削除しました。");
+}
+
+function getMonthDates(month) {
+  const [year, m] = month.split("-").map(Number);
+  const count = new Date(year, m, 0).getDate();
+  return Array.from({ length: count }, (_, i) =>
+    `${year}-${String(m).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`
+  );
+}
+
+function renderSchedule() {
+  const monthInput = $("#scheduleMonth");
+  if (!monthInput.value) monthInput.value = selectedMonth;
+  selectedMonth = monthInput.value || selectedMonth;
+
+  const filter = $("#scheduleStaffFilter");
+  const previous = filter.value || "all";
+
+  filter.innerHTML = `<option value="all">全スタッフ</option>` +
+    activeStaff().map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+
+  filter.value = activeStaff().some(s => s.id === previous) ? previous : "all";
+
+  const view = $("#scheduleView").value || "month";
+  const dates = getMonthDates(selectedMonth);
+  const staffList = isAdmin()
+    ? activeStaff().filter(s => filter.value === "all" || s.id === filter.value)
+    : [currentStaff];
+
+  const visibleShifts = organization.shifts.filter(s =>
+    s.date.startsWith(selectedMonth) &&
+    (isAdmin() ? staffList.some(st => st.id === s.staffId) : s.staffId === currentStaff.id)
+  );
+
+  if (view === "personal") {
+    $("#scheduleContent").innerHTML = `
+      <table><thead><tr><th>日付</th><th>勤務</th><th>時間</th></tr></thead><tbody>
+      ${dates.map(date => {
+        const dayShifts = visibleShifts.filter(s => s.date === date);
+        return `<tr><td>${dateText(date)}</td><td>${dayShifts.map(s =>
+          esc(shiftType(s.typeId)?.name || s.typeName || "勤務")
+        ).join("<br>") || "－"}</td><td>${dayShifts.map(s =>
+          `${esc(s.start)}～${esc(s.end)}`
+        ).join("<br>") || "－"}</td></tr>`;
+      }).join("")}
+      </tbody></table>`;
+    return;
+  }
+
+  $("#scheduleContent").innerHTML = `
+    <table class="schedule-table">
+      <thead><tr><th>日付</th>${staffList.map(s => `<th>${esc(s.name)}</th>`).join("")}</tr></thead>
+      <tbody>
+      ${dates.map(date => `
+        <tr>
+          <td class="schedule-day">${dateText(date)}</td>
+          ${staffList.map(staff => {
+            const shifts = visibleShifts.filter(s => s.date === date && s.staffId === staff.id);
+            return `<td class="schedule-cell">
+              ${shifts.map(s => `
+                <div class="shift-cell">
+                  ${esc(shiftType(s.typeId)?.name || s.typeName || "勤務")}
+                  ${esc(s.start)}～${esc(s.end)}
+                  ${isAdmin() ? `<button class="text-button" data-edit-shift="${s.id}">編集</button>` : ""}
+                </div>
+              `).join("")}
+              ${isAdmin() ? `<button class="text-button" data-add-shift-date="${date}" data-add-shift-staff="${staff.id}">＋</button>` : ""}
+            </td>`;
+          }).join("")}
+        </tr>`).join("")}
+      </tbody>
+    </table>`;
+}
+
+function shiftForm(shift = null, defaults = {}) {
+  if (!requireAdmin()) return;
+
+  const staffOptions = activeStaff().map(s =>
+    `<option value="${s.id}" ${shift?.staffId === s.id || defaults.staffId === s.id ? "selected" : ""}>${esc(s.name)}</option>`
+  ).join("");
+
+  const typeOptions = organization.shiftTypes.map(t =>
+    `<option value="${t.id}" ${shift?.typeId === t.id ? "selected" : ""}>${esc(t.name)}</option>`
+  ).join("");
+
+  openModal(shift ? "シフト編集" : "シフト登録", `
+    <form id="shiftForm">
+      <div class="form-field">
+        <label class="field-label">スタッフ</label>
+        <select name="staffId" required>${staffOptions}</select>
+      </div>
+      <div class="form-field">
+        <label class="field-label">日付</label>
+        <input type="date" name="date" required value="${esc(shift?.date || defaults.date || today())}">
+      </div>
+      <div class="form-field">
+        <label class="field-label">シフト種類</label>
+        <select name="typeId" id="shiftTypeSelect" required>${typeOptions}</select>
+      </div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label class="field-label">開始時刻</label>
+          <input type="time" name="start" id="shiftStart" required value="${esc(shift?.start || "09:00")}">
+        </div>
+        <div class="form-field">
+          <label class="field-label">終了時刻</label>
+          <input type="time" name="end" id="shiftEnd" required value="${esc(shift?.end || "18:00")}">
+        </div>
+      </div>
+      <div class="form-field">
+        <label class="field-label">休憩時間</label>
+        <select name="breakMode" id="breakMode">
+          <option value="auto" ${shift?.breakMode !== "manual" ? "selected" : ""}>自動設定</option>
+          <option value="manual" ${shift?.breakMode === "manual" ? "selected" : ""}>手動設定</option>
+        </select>
+        <small id="breakHelp" class="type-detail"></small>
+      </div>
+      <div class="form-field" id="manualBreakWrap">
+        <label class="field-label">手動休憩時間（分）</label>
+        <input type="number" name="breakMinutes" min="0" max="600" value="${Number(shift?.breakMinutes ?? 60)}">
+      </div>
+      <div class="form-actions">
+        <button type="button" class="button secondary" id="cancelModal">キャンセル</button>
+        ${shift ? `<button type="button" class="button danger" id="deleteShift">削除</button>` : ""}
+        <button class="button primary" type="submit">保存する</button>
+      </div>
+    </form>
+  `);
+
+  const typeSelect = $("#shiftTypeSelect");
+
+  function fillFromType() {
+    const type = shiftType(typeSelect.value);
+    if (!type || shift) return;
+    $("#shiftStart").value = type.start;
+    $("#shiftEnd").value = type.end === "翌09:00" ? "09:00" : type.end;
+  }
+
+  function updateBreakHelp() {
+    const mode = $("#breakMode").value;
+    const minutes = getAutomaticBreakMinutes($("#shiftStart").value, $("#shiftEnd").value);
+    $("#manualBreakWrap").hidden = mode !== "manual";
+    $("#breakHelp").textContent =
+      `自動設定：6時間未満 0分／6時間以上7時間未満 45分／7時間以上 60分（現在 ${minutes}分）`;
+  }
+
+  typeSelect.addEventListener("change", fillFromType);
+  $("#shiftStart").addEventListener("change", updateBreakHelp);
+  $("#shiftEnd").addEventListener("change", updateBreakHelp);
+  $("#breakMode").addEventListener("change", updateBreakHelp);
+  $("#cancelModal").onclick = closeModal;
+  updateBreakHelp();
+
+  if ($("#deleteShift")) {
+    $("#deleteShift").onclick = () => {
+      if (!confirm("このシフトを削除しますか？")) return;
+      organization.shifts = organization.shifts.filter(s => s.id !== shift.id);
+      saveData();
+      closeModal();
+      renderAll();
+      showToast("シフトを削除しました。");
+    };
+  }
+
+  $("#shiftForm").onsubmit = event => {
+    event.preventDefault();
+    const fd = new FormData(event.currentTarget);
+    const start = fd.get("start");
+    const end = fd.get("end");
+    const mode = fd.get("breakMode");
+    const breakMinutes = mode === "auto"
+      ? getAutomaticBreakMinutes(start, end)
+      : Math.max(0, Number(fd.get("breakMinutes") || 0));
+
+    const staff = getStaff(fd.get("staffId"));
+    const type = shiftType(fd.get("typeId"));
+
+    const record = {
+      id: shift?.id || uid(),
+      staffId: staff.id,
+      staffName: staff.name,
+      date: fd.get("date"),
+      typeId: type?.id || "",
+      typeName: type?.name || "",
+      start,
+      end,
+      breakMode: mode,
+      breakMinutes,
+      updatedAt: nowTime()
+    };
+
+    if (shift) {
+      Object.assign(shift, record);
+    } else {
+      organization.shifts.push(record);
+    }
+
+    saveData();
+    closeModal();
+    renderAll();
+    showToast("シフトを保存しました。");
+  };
+}
+
+function getDurationMinutes(start, end) {
+  if (!start || !end) return 0;
+  const [sh, sm] = start.split(":").map(Number);
+  const [eh, em] = end.split(":").map(Number);
+  let minutes = eh * 60 + em - (sh * 60 + sm);
+  if (minutes < 0) minutes += 24 * 60;
+  return minutes;
+}
+
+function getAutomaticBreakMinutes(start, end) {
+  const duration = getDurationMinutes(start, end);
+  if (duration < 360) return 0;
+  if (duration < 420) return 45;
+  return 60;
+}
+
+function getTodayAttendance(staffId = currentStaff.id) {
+  return organization.attendances.find(a => a.staffId === staffId && a.date === today());
+}
+
+function renderAttendance() {
+  const record = getTodayAttendance();
+
+  let status = "勤務開始前";
+  if (record?.clockIn && !record?.clockOut) {
+    const lastBreak = record.breaks?.[record.breaks.length - 1];
+    status = lastBreak && !lastBreak.end ? "休憩中" : "勤務中";
+  }
+  if (record?.clockOut) status = "退勤済み";
+
+  $("#attendanceStatus").textContent = status;
+
+  $("#clockInButton").disabled = !!record?.clockIn;
+  $("#clockOutButton").disabled = !record?.clockIn || !!record?.clockOut;
+  $("#breakStartButton").disabled = !record?.clockIn || !!record?.clockOut ||
+    !!record?.breaks?.some(b => b.start && !b.end);
+  $("#breakEndButton").disabled = !record?.breaks?.some(b => b.start && !b.end);
+
+  $("#attendanceNote").value = record?.note || "";
+
+  const history = organization.attendances
+    .filter(a => a.staffId === currentStaff.id)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 15);
+
+  $("#attendanceHistory").innerHTML = history.length
+    ? history.map(a => `<div class="request-item">
+        <strong>${dateText(a.date)}</strong>
+        <small>出勤 ${timeText(a.clockIn)}　退勤 ${timeText(a.clockOut)}</small>
+      </div>`).join("")
+    : `<div class="empty-state">打刻履歴はありません。</div>`;
+
+  if (isAdmin()) {
+    const all = organization.attendances
+      .filter(a => a.date === today())
+      .sort((a, b) => (a.staffName || "").localeCompare(b.staffName || "", "ja"));
+
+    $("#adminAttendanceList").innerHTML = all.length
+      ? `<div class="table-wrap"><table><thead><tr><th>スタッフ</th><th>出勤</th><th>退勤</th><th>状態</th></tr></thead><tbody>
+        ${all.map(a => `<tr>
+          <td>${esc(a.staffName || getStaff(a.staffId)?.name || "削除済みスタッフ")}</td>
+          <td>${timeText(a.clockIn)}</td><td>${timeText(a.clockOut)}</td>
+          <td>${a.clockOut ? "退勤済み" : a.clockIn ? "勤務中" : "未出勤"}</td>
+        </tr>`).join("")}
+      </tbody></table></div>`
+      : `<div class="empty-state">本日の打刻はありません。</div>`;
+  }
+}
+
+function punch(action) {
+  let record = getTodayAttendance();
+
+  if (!record) {
+    record = {
+      id: uid(),
+      staffId: currentStaff.id,
+      staffName: currentStaff.name,
+      date: today(),
+      clockIn: null,
+      clockOut: null,
+      breaks: [],
+      note: ""
+    };
+    organization.attendances.push(record);
+  }
+
+  if (action === "in") {
+    if (record.clockIn) return showToast("すでに出勤打刻があります。");
+    record.clockIn = nowTime();
+  }
+
+  if (action === "out") {
+    if (!record.clockIn || record.clockOut) return showToast("退勤できる状態ではありません。");
+    const openBreak = record.breaks.find(b => b.start && !b.end);
+    if (openBreak) return showToast("先に休憩終了を打刻してください。");
+    record.clockOut = nowTime();
+  }
+
+  if (action === "breakStart") {
+    if (!record.clockIn || record.clockOut) return showToast("現在は休憩を開始できません。");
+    if (record.breaks.some(b => b.start && !b.end)) return showToast("すでに休憩中です。");
+    record.breaks.push({ start: nowTime(), end: null });
+  }
+
+  if (action === "breakEnd") {
+    const openBreak = record.breaks.find(b => b.start && !b.end);
+    if (!openBreak) return showToast("休憩中ではありません。");
+    openBreak.end = nowTime();
+  }
+
+  record.note = $("#attendanceNote").value;
+  saveData();
+  renderAttendance();
+  renderDashboard();
+  showToast("打刻を登録しました。");
+}
+
+function renderTypes() {
+  if (!isAdmin()) return;
+
+  $("#typeGrid").innerHTML = organization.shiftTypes.length
+    ? organization.shiftTypes.map(t => `
+      <article class="type-card">
+        <div class="type-color-bar" style="background:${esc(t.color || "#3478f6")}"></div>
+        <h3>${esc(t.name)}</h3>
+        <div class="type-time">${esc(t.start)}～${esc(t.end)}</div>
+        <div class="type-detail">休憩 ${Number(t.breakMinutes || 0)} 分</div>
+        <div class="type-card-actions">
+          <button class="button secondary small" data-edit-type="${t.id}">編集</button>
+          <button class="button danger small" data-delete-type="${t.id}">削除</button>
+        </div>
+      </article>`).join("")
+    : `<div class="empty-state">シフト種類が登録されていません。</div>`;
+}
+
+function typeForm(type = null) {
+  if (!requireAdmin()) return;
+
+  openModal(type ? "シフト種類の編集" : "シフト種類の登録", `
+    <form id="typeForm">
+      <div class="form-field">
+        <label class="field-label">シフト名</label>
+        <input name="name" required maxlength="30" value="${esc(type?.name || "")}">
+      </div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label class="field-label">開始時刻</label>
+          <input name="start" type="time" required value="${esc(type?.start || "09:00")}">
+        </div>
+        <div class="form-field">
+          <label class="field-label">終了時刻</label>
+          <input name="end" type="time" required value="${esc(type?.end || "18:00")}">
+        </div>
+      </div>
+      <div class="form-field">
+        <label class="field-label">休憩時間（分）</label>
+        <input name="breakMinutes" type="number" min="0" max="600" value="${Number(type?.breakMinutes ?? 60)}">
+        <small class="type-detail">シフト登録時は自動休憩または手動設定を選べます。</small>
+      </div>
+      <div class="form-field">
+        <label class="field-label">表示色</label>
+        <input name="color" type="color" value="${esc(type?.color || "#3478f6")}">
+      </div>
+      <div class="form-actions">
+        <button type="button" class="button secondary" id="cancelModal">キャンセル</button>
+        <button class="button primary" type="submit">保存する</button>
+      </div>
+    </form>
+  `);
+
+  $("#cancelModal").onclick = closeModal;
+
+  $("#typeForm").onsubmit = event => {
+    event.preventDefault();
+    const fd = new FormData(event.currentTarget);
+    const data = {
+      name: String(fd.get("name")).trim(),
+      start: fd.get("start"),
+      end: fd.get("end"),
+      breakMinutes: Number(fd.get("breakMinutes") || 0),
+      color: fd.get("color")
+    };
+
+    if (type) Object.assign(type, data);
+    else organization.shiftTypes.push({ id: uid(), ...data });
+
+    saveData();
+    closeModal();
+    renderTypes();
+    showToast("シフト種類を保存しました。");
+  };
+}
+
+function deleteType(id) {
+  if (!requireAdmin()) return;
+  const type = shiftType(id);
+  if (!type) return;
+  if (organization.shifts.some(s => s.typeId === id)) {
+    return showToast("使用中のシフト種類は削除できません。");
+  }
+  if (!confirm(`${type.name}を削除しますか？`)) return;
+  organization.shiftTypes = organization.shiftTypes.filter(t => t.id !== id);
+  saveData();
+  renderTypes();
+  showToast("削除しました。");
+}
+
+function renderRequests() {
+  const list = organization.requests
+    .filter(r => isAdmin() || r.staffId === currentStaff.id)
+    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+
+  $("#requestsContent").innerHTML = list.length
+    ? list.map(r => `
+      <div class="request-item">
+        <strong>${esc(r.staffName || getStaff(r.staffId)?.name || "スタッフ")}　${esc(r.type)}</strong>
+        <p>${esc(r.date)}　${esc(r.reason || "")}</p>
+        <small>状態：${esc(r.status)}</small>
+        ${isAdmin() && r.status === "申請中" ? `
+          <div class="type-card-actions">
+            <button class="button primary small" data-request-status="${r.id}" data-status="承認">承認</button>
+            <button class="button danger small" data-request-status="${r.id}" data-status="却下">却下</button>
+          </div>` : ""}
+      </div>`).join("")
+    : `<div class="empty-state">申請はありません。</div>`;
+}
+
+function requestForm() {
+  openModal("休暇申請", `
+    <form id="requestForm">
+      <div class="form-field">
+        <label class="field-label">申請種類</label>
+        <select name="type"><option>有給休暇</option><option>希望休</option><option>その他</option></select>
+      </div>
+      <div class="form-field">
+        <label class="field-label">希望日</label>
+        <input type="date" name="date" required>
+      </div>
+      <div class="form-field">
+        <label class="field-label">理由・備考</label>
+        <textarea name="reason" rows="3"></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="button secondary" id="cancelModal">キャンセル</button>
+        <button class="button primary" type="submit">申請する</button>
+      </div>
+    </form>
+  `);
+
+  $("#cancelModal").onclick = closeModal;
+  $("#requestForm").onsubmit = event => {
+    event.preventDefault();
+    const fd = new FormData(event.currentTarget);
+    organization.requests.push({
+      id: uid(),
+      staffId: currentStaff.id,
+      staffName: currentStaff.name,
+      type: fd.get("type"),
+      date: fd.get("date"),
+      reason: String(fd.get("reason") || ""),
+      status: "申請中",
+      createdAt: nowTime()
+    });
+    saveData();
+    closeModal();
+    renderRequests();
+    renderDashboard();
+    showToast("休暇申請を登録しました。");
+  };
+}
+
+function changeRequestStatus(id, status) {
+  if (!requireAdmin()) return;
+  const request = organization.requests.find(r => r.id === id);
+  if (!request) return;
+  request.status = status;
+  request.updatedAt = nowTime();
+  saveData();
+  renderRequests();
+  renderDashboard();
+  showToast("申請状況を更新しました。");
+}
+
+function renderMessages() {
+  const messages = organization.messages
+    .slice()
+    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+
+  $("#messagesContent").innerHTML = messages.length
+    ? messages.map(m => `
+      <div class="message-item">
+        <strong>${esc(m.title)}</strong>
+        <p>${esc(m.body)}</p>
+        <small>${esc(m.authorName || "管理者")}　${m.createdAt ? new Date(m.createdAt).toLocaleString("ja-JP") : ""}</small>
+        ${isAdmin() ? `<button class="button danger small" data-delete-message="${m.id}">削除</button>` : ""}
+      </div>`).join("")
+    : `<div class="empty-state">お知らせはありません。</div>`;
+}
+
+function messageForm() {
+  if (!requireAdmin()) return;
+
+  openModal("お知らせ作成", `
+    <form id="messageForm">
+      <div class="form-field">
+        <label class="field-label">タイトル</label>
+        <input name="title" required maxlength="80">
+      </div>
+      <div class="form-field">
+        <label class="field-label">本文</label>
+        <textarea name="body" rows="5" required></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="button secondary" id="cancelModal">キャンセル</button>
+        <button class="button primary" type="submit">投稿する</button>
+      </div>
+    </form>
+  `);
+
+  $("#cancelModal").onclick = closeModal;
+  $("#messageForm").onsubmit = event => {
+    event.preventDefault();
+    const fd = new FormData(event.currentTarget);
+    organization.messages.push({
+      id: uid(),
+      title: String(fd.get("title")).trim(),
+      body: String(fd.get("body")).trim(),
+      authorId: currentStaff.id,
+      authorName: currentStaff.name,
+      createdAt: nowTime()
+    });
+    saveData();
+    closeModal();
+    renderMessages();
+    renderDashboard();
+    showToast("お知らせを投稿しました。");
+  };
+}
+
+function deleteMessage(id) {
+  if (!requireAdmin()) return;
+  if (!confirm("このお知らせを削除しますか？")) return;
+  organization.messages = organization.messages.filter(m => m.id !== id);
+  saveData();
+  renderMessages();
+  renderDashboard();
+  showToast("お知らせを削除しました。");
+}
+
+function saveSettings(event) {
+  event.preventDefault();
+  if (!requireAdmin()) return;
+
+  const name = $("#settingsOrgName").value.trim();
+  if (!name) return showToast("事業所名を入力してください。");
+
+  organization.name = name;
+  organization.industry = $("#settingsIndustry").value;
+  saveData();
+  refreshUserInfo();
+  showToast("設定を保存しました。");
+}
+
+/* 画面イベント */
+document.addEventListener("click", event => {
+  const go = event.target.closest("[data-go]");
+  if (go) navigateTo(go.dataset.go);
+
+  const editStaff = event.target.closest("[data-edit-staff]");
+  if (editStaff) staffForm(getStaff(editStaff.dataset.editStaff));
+
+  const deleteStaffButton = event.target.closest("[data-delete-staff]");
+  if (deleteStaffButton) deleteStaff(deleteStaffButton.dataset.deleteStaff);
+
+  const editType = event.target.closest("[data-edit-type]");
+  if (editType) typeForm(shiftType(editType.dataset.editType));
+
+  const deleteTypeButton = event.target.closest("[data-delete-type]");
+  if (deleteTypeButton) deleteType(deleteTypeButton.dataset.deleteType);
+
+  const addDate = event.target.closest("[data-add-shift-date]");
+  if (addDate) shiftForm(null, {
+    date: addDate.dataset.addShiftDate,
+    staffId: addDate.dataset.addShiftStaff
+  });
+
+  const editShift = event.target.closest("[data-edit-shift]");
+  if (editShift) {
+    const shift = organization.shifts.find(s => s.id === editShift.dataset.editShift);
+    if (shift) shiftForm(shift);
+  }
+
+  const requestStatus = event.target.closest("[data-request-status]");
+  if (requestStatus) {
+    changeRequestStatus(requestStatus.dataset.requestStatus, requestStatus.dataset.status);
+  }
+
+  const deleteMsg = event.target.closest("[data-delete-message]");
+  if (deleteMsg) deleteMessage(deleteMsg.dataset.deleteMessage);
+});
+
+$("#modalClose").addEventListener("click", closeModal);
+$("#modalBackdrop").addEventListener("click", event => {
+  if (event.target === $("#modalBackdrop")) closeModal();
+});
+
+$("#logoutButton").addEventListener("click", () => {
+  if (confirm("ログアウトしますか？")) authLogout();
+});
+
+$("#addStaffButton").addEventListener("click", () => staffForm());
+$("#addShiftButton").addEventListener("click", () => shiftForm());
+$("#addTypeButton").addEventListener("click", () => typeForm());
+$("#addRequestButton").addEventListener("click", requestForm);
+$("#addMessageButton").addEventListener("click", messageForm);
+
+$("#clockInButton").addEventListener("click", () => punch("in"));
+$("#clockOutButton").addEventListener("click", () => punch("out"));
+$("#breakStartButton").addEventListener("click", () => punch("breakStart"));
+$("#breakEndButton").addEventListener("click", () => punch("breakEnd"));
+
+$("#scheduleMonth").addEventListener("change", renderSchedule);
+$("#scheduleView").addEventListener("change", renderSchedule);
+$("#scheduleStaffFilter").addEventListener("change", renderSchedule);
+$("#settingsForm").addEventListener("submit", saveSettings);
+$("#attendanceNote").addEventListener("change", () => {
+  const record = getTodayAttendance();
+  if (record) {
+    record.note = $("#attendanceNote").value;
+    saveData();
+  }
+});
+
+/* 時計 */
+function updateClock() {
+  const now = new Date();
+  $("#clockTime").textContent = now.toLocaleTimeString("ja-JP");
+  $("#clockDate").textContent = now.toLocaleDateString("ja-JP", {
+    year: "numeric", month: "long", day: "numeric", weekday: "long"
+  });
+}
+
+$("#scheduleMonth").value = selectedMonth;
+refreshUserInfo();
+renderAll();
+navigateTo("dashboard");
+updateClock();
+setInterval(updateClock, 1000);
