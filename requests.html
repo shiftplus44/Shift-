@@ -1,0 +1,117 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>勤務希望｜Shift+</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="requests">
+  <div id="app-shell">
+    <aside id="sidebar"></aside>
+    <div class="app-main">
+      <header id="topbar"></header>
+      <main class="page-content">
+        <div class="page-heading">
+          <div>
+            <h1>勤務希望</h1>
+            <p>スタッフの勤務希望・休暇希望を管理します。</p>
+          </div>
+          <button type="button" id="addRequest" class="btn btn-primary">＋ 希望を登録</button>
+        </div>
+
+        <section class="content-card">
+          <div class="filter-grid">
+            <div>
+              <label for="requestMonth">対象月</label>
+              <input type="month" id="requestMonth">
+            </div>
+            <div>
+              <label for="requestStaffFilter">スタッフ</label>
+              <select id="requestStaffFilter">
+                <option value="all">全スタッフ</option>
+              </select>
+            </div>
+            <div>
+              <label for="requestStatusFilter">提出状況</label>
+              <select id="requestStatusFilter">
+                <option value="all">すべて</option>
+                <option value="pending">未確認</option>
+                <option value="approved">承認</option>
+                <option value="rejected">却下</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>スタッフ</th>
+                  <th>希望日</th>
+                  <th>希望内容</th>
+                  <th>時間帯</th>
+                  <th>備考</th>
+                  <th>状況</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="requestsBody">
+                <tr><td colspan="7">勤務希望はまだありません。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <dialog id="requestDialog" class="app-dialog">
+          <form id="requestForm">
+            <div class="dialog-heading">
+              <h2>勤務希望を登録</h2>
+              <button type="button" class="dialog-close" data-close-dialog="requestDialog">×</button>
+            </div>
+
+            <input type="hidden" id="requestId">
+
+            <label for="requestStaff">スタッフ</label>
+            <select id="requestStaff" required>
+              <option value="">スタッフを選択</option>
+            </select>
+
+            <label for="requestDate">希望日</label>
+            <input type="date" id="requestDate" required>
+
+            <label for="requestType">希望内容</label>
+            <select id="requestType" required>
+              <option value="休み希望">休み希望</option>
+              <option value="勤務希望">勤務希望</option>
+              <option value="時間指定">時間指定</option>
+            </select>
+
+            <div class="form-grid">
+              <div>
+                <label for="requestStart">希望開始時刻</label>
+                <input type="time" id="requestStart">
+              </div>
+              <div>
+                <label for="requestEnd">希望終了時刻</label>
+                <input type="time" id="requestEnd">
+              </div>
+            </div>
+
+            <label for="requestMemo">備考</label>
+            <textarea id="requestMemo" rows="3"></textarea>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">提出する</button>
+              <button type="button" class="btn btn-outline" data-close-dialog="requestDialog">閉じる</button>
+            </div>
+          </form>
+        </dialog>
+      </main>
+    </div>
+  </div>
+  <script src="js/common.js"></script>
+  <script src="js/requests.js"></script>
+</body>
+</html>
