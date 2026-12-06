@@ -1,0 +1,90 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>勤怠実績一覧｜Shift+</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="attendance-list">
+  <div id="app-shell">
+    <aside id="sidebar"></aside>
+    <div class="app-main">
+      <header id="topbar"></header>
+      <main class="page-content">
+        <div class="page-heading">
+          <div>
+            <h1>勤怠実績一覧</h1>
+            <p>スタッフの出退勤時刻と実働時間を確認できます。</p>
+          </div>
+          <button type="button" id="exportAttendance" class="btn btn-primary">Excel出力</button>
+        </div>
+
+        <section class="content-card">
+          <div class="filter-grid">
+            <div>
+              <label for="attendanceMonth">対象月</label>
+              <input type="month" id="attendanceMonth">
+            </div>
+            <div>
+              <label for="attendanceStaffFilter">スタッフ</label>
+              <select id="attendanceStaffFilter">
+                <option value="all">全スタッフ</option>
+              </select>
+            </div>
+            <div>
+              <label for="attendanceStatusFilter">状態</label>
+              <select id="attendanceStatusFilter">
+                <option value="all">すべて</option>
+                <option value="working">勤務中</option>
+                <option value="completed">退勤済み</option>
+                <option value="incomplete">打刻漏れ</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="stats-grid compact-stats">
+            <article class="stat-card">
+              <span>勤務日数</span>
+              <strong id="totalWorkDays">0</strong>
+              <small>日</small>
+            </article>
+            <article class="stat-card">
+              <span>実働合計</span>
+              <strong id="totalWorkHours">0:00</strong>
+            </article>
+            <article class="stat-card">
+              <span>勤務中</span>
+              <strong id="currentlyWorking">0</strong>
+              <small>名</small>
+            </article>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>日付</th>
+                  <th>スタッフ</th>
+                  <th>予定勤務</th>
+                  <th>出勤</th>
+                  <th>退勤</th>
+                  <th>休憩</th>
+                  <th>実働時間</th>
+                  <th>状態</th>
+                </tr>
+              </thead>
+              <tbody id="attendanceListBody">
+                <tr><td colspan="8">勤怠データを読み込んでいます。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="js/common.js"></script>
+  <script src="js/attendance-list.js"></script>
+</body>
+</html>
