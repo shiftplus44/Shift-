@@ -1,0 +1,87 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>勤務登録｜Shift+</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="shift-edit">
+  <div id="app-shell">
+    <aside id="sidebar"></aside>
+    <div class="app-main">
+      <header id="topbar"></header>
+      <main class="page-content">
+        <div class="page-heading">
+          <div>
+            <h1 id="shiftEditTitle">勤務登録</h1>
+            <p>スタッフと日付、勤務内容を設定してください。</p>
+          </div>
+          <a href="shifts.html" class="btn btn-outline">勤務表に戻る</a>
+        </div>
+
+        <section class="content-card form-card">
+          <form id="shiftForm">
+            <input type="hidden" id="shiftId">
+
+            <div class="form-grid">
+              <div>
+                <label for="shiftStaff">スタッフ <span class="required">必須</span></label>
+                <select id="shiftStaff" required>
+                  <option value="">スタッフを選択</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="shiftDate">勤務日 <span class="required">必須</span></label>
+                <input type="date" id="shiftDate" required>
+              </div>
+
+              <div class="form-grid-full">
+                <label for="shiftType">勤務形態 <span class="required">必須</span></label>
+                <select id="shiftType" required>
+                  <option value="">勤務形態を選択</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="startTime">開始時刻</label>
+                <input type="time" id="startTime">
+              </div>
+
+              <div>
+                <label for="endTime">終了時刻</label>
+                <input type="time" id="endTime">
+              </div>
+
+              <div>
+                <label for="breakMinutes">休憩時間（分）</label>
+                <input type="number" id="breakMinutes" min="0" step="5" value="60">
+              </div>
+
+              <div>
+                <label for="shiftColor">表示色</label>
+                <input type="color" id="shiftColor" value="#3978e8">
+              </div>
+
+              <div class="form-grid-full">
+                <label for="shiftMemo">備考</label>
+                <textarea id="shiftMemo" rows="4" placeholder="引き継ぎ事項など"></textarea>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">保存する</button>
+              <button type="button" id="deleteShift" class="btn btn-danger hidden">削除する</button>
+              <a href="shifts.html" class="btn btn-outline">キャンセル</a>
+            </div>
+          </form>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="js/common.js"></script>
+  <script src="js/shift-edit.js"></script>
+</body>
+</html>
