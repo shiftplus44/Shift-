@@ -5,7 +5,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Shift+ 新規アカウント登録">
   <title>新規登録｜Shift+</title>
+
   <link rel="stylesheet" href="css/style.css">
 </head>
 
@@ -13,66 +15,144 @@
 
   <main class="auth-container">
 
+    <!-- ロゴ -->
     <a href="index.html" class="logo">
       <span>Shift</span><span class="logo-plus">+</span>
     </a>
 
+    <!-- 登録カード -->
     <section class="auth-card auth-card-wide">
 
       <h1>アカウントを作成</h1>
+
       <p class="sub-text">
         Shift+を利用するための情報を入力してください。
       </p>
 
-      <form id="signupForm">
+      <!-- 登録フォーム -->
+      <form id="signupForm" novalidate>
 
         <div class="form-grid">
 
+          <!-- 事業所名 -->
           <div>
-            <label for="organizationName">事業所・会社名</label>
-            <input type="text" id="organizationName" required>
+            <label for="organizationName">
+              事業所・会社名
+            </label>
+
+            <input
+              type="text"
+              id="organizationName"
+              name="organizationName"
+              placeholder="例：株式会社〇〇"
+              autocomplete="organization"
+              required
+            >
           </div>
 
+          <!-- 管理者氏名 -->
           <div>
-            <label for="signupName">管理者氏名</label>
-            <input type="text" id="signupName" required>
+            <label for="signupName">
+              管理者氏名
+            </label>
+
+            <input
+              type="text"
+              id="signupName"
+              name="signupName"
+              placeholder="例：山田 太郎"
+              autocomplete="name"
+              required
+            >
           </div>
 
+          <!-- メールアドレス -->
           <div class="form-grid-full">
-            <label for="signupEmail">メールアドレス</label>
-            <input type="email" id="signupEmail" required>
+            <label for="signupEmail">
+              メールアドレス
+            </label>
+
+            <input
+              type="email"
+              id="signupEmail"
+              name="signupEmail"
+              placeholder="example@email.com"
+              autocomplete="email"
+              required
+            >
           </div>
 
+          <!-- パスワード -->
           <div>
-            <label for="signupPassword">パスワード</label>
-            <input type="password" id="signupPassword"
-                   minlength="8" required>
+            <label for="signupPassword">
+              パスワード
+            </label>
+
+            <input
+              type="password"
+              id="signupPassword"
+              name="signupPassword"
+              placeholder="8文字以上"
+              minlength="8"
+              autocomplete="new-password"
+              required
+            >
           </div>
 
+          <!-- パスワード確認 -->
           <div>
-            <label for="signupPasswordConfirm">パスワード（確認）</label>
-            <input type="password" id="signupPasswordConfirm"
-                   minlength="8" required>
+            <label for="signupPasswordConfirm">
+              パスワード（確認）
+            </label>
+
+            <input
+              type="password"
+              id="signupPasswordConfirm"
+              name="signupPasswordConfirm"
+              placeholder="もう一度入力"
+              minlength="8"
+              autocomplete="new-password"
+              required
+            >
           </div>
 
         </div>
 
-        <div id="signupError"
-             class="error-message"
-             style="display:none;"
-             role="alert"></div>
+        <!-- エラー表示 -->
+        <div
+          id="signupError"
+          class="error-message"
+          style="display:none;"
+          role="alert"
+          aria-live="polite"
+        ></div>
 
+        <!-- 利用規約 -->
         <label class="checkbox-label terms-check">
-          <input type="checkbox" id="agreeTerms" required>
-          利用規約・プライバシーポリシーに同意する
+          <input
+            type="checkbox"
+            id="agreeTerms"
+            name="agreeTerms"
+            required
+          >
+
+          <span>
+            利用規約・プライバシーポリシーに同意する
+          </span>
         </label>
 
-        <button type="submit" class="btn btn-primary btn-full">
+        <!-- 登録ボタン -->
+        <button
+          type="submit"
+          id="signupButton"
+          class="btn btn-primary btn-full"
+        >
           アカウントを作成
         </button>
 
       </form>
 
+      <!-- ログインへのリンク -->
       <p class="auth-bottom">
         すでにアカウントをお持ちの方は
         <a href="index.html">ログイン</a>
@@ -80,8 +160,13 @@
 
     </section>
 
+    <p class="auth-footer">
+      © Shift+
+    </p>
+
   </main>
 
+  <!-- JavaScript -->
   <script src="js/common.js"></script>
   <script src="js/auth.js"></script>
 
