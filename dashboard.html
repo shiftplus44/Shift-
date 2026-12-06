@@ -1,0 +1,71 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ダッシュボード｜Shift+</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="dashboard">
+  <div id="app-shell">
+    <aside id="sidebar"></aside>
+    <div class="app-main">
+      <header id="topbar"></header>
+      <main class="page-content">
+        <div class="page-heading">
+          <div>
+            <h1>ダッシュボード</h1>
+            <p>事業所の勤務状況を確認できます。</p>
+          </div>
+        </div>
+
+        <section class="stats-grid">
+          <article class="stat-card">
+            <span>登録スタッフ</span>
+            <strong id="staffCount">0</strong>
+            <small>名</small>
+          </article>
+          <article class="stat-card">
+            <span>本日の勤務予定</span>
+            <strong id="todayShiftCount">0</strong>
+            <small>名</small>
+          </article>
+          <article class="stat-card">
+            <span>本日の出勤中</span>
+            <strong id="workingCount">0</strong>
+            <small>名</small>
+          </article>
+          <article class="stat-card">
+            <span>未確認のお知らせ</span>
+            <strong id="unreadCount">0</strong>
+            <small>件</small>
+          </article>
+        </section>
+
+        <section class="content-card">
+          <div class="section-heading">
+            <h2>本日の勤務状況</h2>
+            <a href="daily.html" class="text-link">日別勤務表を見る</a>
+          </div>
+          <div id="todaySchedule" class="table-wrap">
+            <p class="empty-message">勤務データを読み込んでいます。</p>
+          </div>
+        </section>
+
+        <section class="content-card">
+          <div class="section-heading">
+            <h2>最近のお知らせ</h2>
+            <a href="messages.html" class="text-link">すべて見る</a>
+          </div>
+          <div id="recentAnnouncements">
+            <p class="empty-message">お知らせはありません。</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="js/common.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
