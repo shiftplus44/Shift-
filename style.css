@@ -752,3 +752,269 @@ h3 { font-size: 15px; }
   .modal-form-grid { grid-template-columns: 1fr; }
   .modal-form-grid .full { grid-column: auto; }
 }
+
+/* =========================================================
+   Shift+ シフト画面 修正
+========================================================= */
+
+/* 月間全職員：縦横の罫線 */
+.schedule-month-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.schedule-month-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: max-content;
+}
+
+.schedule-month-table th,
+.schedule-month-table td {
+  border-right: 1px solid #dfe5ee;
+  border-bottom: 1px solid #dfe5ee;
+  text-align: center;
+}
+
+.schedule-month-table thead th {
+  border-top: 1px solid #dfe5ee;
+}
+
+.schedule-month-table tr > :first-child {
+  border-left: 1px solid #dfe5ee;
+}
+
+.schedule-month-table .person-name {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  min-width: 105px;
+  background: #f6f8fc;
+  text-align: left;
+}
+
+.schedule-month-table thead .person-name {
+  z-index: 5;
+}
+
+.schedule-month-table th:not(.person-name),
+.schedule-month-table td:not(.person-name) {
+  min-width: 48px;
+}
+
+/* 土曜日 */
+.schedule-month-table .saturday,
+.calendar-day.saturday,
+.calendar-weekday.saturday {
+  background-color: #eef5ff;
+  color: #3569bd;
+}
+
+/* 日曜日・祝日 */
+.schedule-month-table .sunday,
+.schedule-month-table .holiday,
+.calendar-day.sunday,
+.calendar-day.holiday,
+.calendar-weekday.sunday {
+  background-color: #fff0f0;
+  color: #d34d4d;
+}
+
+/* 今日 */
+.calendar-day.today {
+  border: 2px solid var(--primary);
+}
+
+/* 空欄セル */
+.schedule-cell.empty {
+  color: transparent;
+}
+
+/* シフトセル */
+.schedule-cell {
+  vertical-align: middle;
+  min-width: 48px;
+  height: 48px;
+}
+
+/* 祝日設定ボタン */
+.schedule-extra-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+/* =========================================================
+   日別全職員：時間軸
+========================================================= */
+
+.timeline-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.timeline {
+  min-width: 850px;
+}
+
+.timeline-header,
+.timeline-row {
+  display: grid;
+  grid-template-columns: 110px minmax(720px, 1fr);
+}
+
+.timeline-header {
+  border-bottom: 1px solid #dfe5ee;
+}
+
+.timeline-name {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  border-right: 1px solid #dfe5ee;
+  background: #f6f8fc;
+  font-weight: 700;
+}
+
+.timeline-hours {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+}
+
+.timeline-hours span {
+  min-width: 0;
+  padding: 8px 0;
+  border-left: 1px solid #dfe5ee;
+  color: #778397;
+  text-align: center;
+  font-size: 10px;
+}
+
+.timeline-row {
+  min-height: 61px;
+  border-bottom: 1px solid #dfe5ee;
+}
+
+.timeline-track {
+  position: relative;
+  min-height: 61px;
+  background-image:
+    linear-gradient(to right, #e7ebf2 1px, transparent 1px);
+  background-size: calc(100% / 24) 100%;
+  cursor: crosshair;
+}
+
+.timeline-bar {
+  position: absolute;
+  top: 13px;
+  height: 35px;
+  min-width: 2px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* =========================================================
+   月間個人カレンダー
+========================================================= */
+
+.person-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
+}
+
+.calendar-weekday {
+  padding: 9px 2px;
+  border-bottom: 1px solid #e7ebf2;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.calendar-day {
+  min-width: 0;
+  min-height: 95px;
+  padding: 7px;
+  overflow: hidden;
+  border: 1px solid #e7ebf2;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  text-align: left;
+}
+
+.calendar-day .day-number {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.calendar-day.outside {
+  border-color: transparent;
+  background: transparent;
+  pointer-events: none;
+}
+
+.calendar-day:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.calendar-shift-chip {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+  padding: 3px 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .schedule-month-table th,
+  .schedule-month-table td {
+    padding: 8px 5px;
+  }
+
+  .schedule-month-table .person-name {
+    min-width: 85px;
+  }
+
+  .person-calendar {
+    gap: 3px;
+  }
+
+  .calendar-day {
+    min-height: 70px;
+    padding: 4px;
+    border-radius: 6px;
+  }
+
+  .calendar-day .day-number {
+    margin-bottom: 4px;
+    font-size: 11px;
+  }
+
+  .calendar-shift-chip {
+    padding: 2px;
+    font-size: 9px;
+  }
+}
