@@ -1,0 +1,94 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>スタッフ管理｜Shift+</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="staff">
+  <div id="app-shell">
+    <aside id="sidebar"></aside>
+    <div class="app-main">
+      <header id="topbar"></header>
+      <main class="page-content">
+        <div class="page-heading">
+          <div>
+            <h1>スタッフ管理</h1>
+            <p>事業所で利用するスタッフ情報を管理します。</p>
+          </div>
+          <button type="button" id="addStaff" class="btn btn-primary">＋ スタッフを追加</button>
+        </div>
+
+        <section class="content-card">
+          <div class="toolbar">
+            <input type="search" id="staffSearch" placeholder="氏名・メールアドレスで検索">
+            <select id="staffStatusFilter">
+              <option value="all">すべてのスタッフ</option>
+              <option value="active">有効</option>
+              <option value="inactive">無効</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>氏名</th>
+                  <th>メールアドレス</th>
+                  <th>部署・所属</th>
+                  <th>権限</th>
+                  <th>状態</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="staffTableBody">
+                <tr><td colspan="6">スタッフ情報を読み込んでいます。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <dialog id="staffDialog" class="app-dialog">
+          <form id="staffForm">
+            <div class="dialog-heading">
+              <h2 id="staffDialogTitle">スタッフを追加</h2>
+              <button type="button" class="dialog-close" data-close-dialog="staffDialog">×</button>
+            </div>
+            <input type="hidden" id="staffId">
+
+            <label for="staffName">氏名</label>
+            <input type="text" id="staffName" required>
+
+            <label for="staffEmail">メールアドレス</label>
+            <input type="email" id="staffEmail">
+
+            <label for="staffDepartment">部署・所属</label>
+            <input type="text" id="staffDepartment">
+
+            <label for="staffRole">権限</label>
+            <select id="staffRole">
+              <option value="staff">一般スタッフ</option>
+              <option value="admin">管理者</option>
+            </select>
+
+            <label for="staffActive">利用状態</label>
+            <select id="staffActive">
+              <option value="true">有効</option>
+              <option value="false">無効</option>
+            </select>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">保存する</button>
+              <button type="button" class="btn btn-outline" data-close-dialog="staffDialog">閉じる</button>
+            </div>
+          </form>
+        </dialog>
+      </main>
+    </div>
+  </div>
+  <script src="js/common.js"></script>
+  <script src="js/staff.js"></script>
+</body>
+</html>
