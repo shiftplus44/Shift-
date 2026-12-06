@@ -1,0 +1,105 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>事業所設定｜Shift+</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="settings">
+  <div id="app-shell">
+    <aside id="sidebar"></aside>
+    <div class="app-main">
+      <header id="topbar"></header>
+      <main class="page-content">
+        <div class="page-heading">
+          <div>
+            <h1>事業所設定</h1>
+            <p>事業所の基本情報やシステム設定を管理します。</p>
+          </div>
+        </div>
+
+        <section class="content-card">
+          <h2>基本情報</h2>
+          <form id="organizationForm">
+            <label for="organizationSettingName">事業所名</label>
+            <input type="text" id="organizationSettingName" required>
+
+            <label for="organizationAddress">住所</label>
+            <input type="text" id="organizationAddress">
+
+            <label for="organizationPhone">電話番号</label>
+            <input type="tel" id="organizationPhone">
+
+            <label for="organizationEmail">連絡用メールアドレス</label>
+            <input type="email" id="organizationEmail">
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">基本情報を保存</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="content-card">
+          <h2>勤務表の設定</h2>
+          <form id="workSettingsForm">
+            <div class="form-grid">
+              <div>
+                <label for="defaultStartTime">標準開始時刻</label>
+                <input type="time" id="defaultStartTime" value="09:00">
+              </div>
+              <div>
+                <label for="defaultEndTime">標準終了時刻</label>
+                <input type="time" id="defaultEndTime" value="18:00">
+              </div>
+              <div>
+                <label for="weekStart">週の開始曜日</label>
+                <select id="weekStart">
+                  <option value="1">月曜日</option>
+                  <option value="0">日曜日</option>
+                </select>
+              </div>
+              <div>
+                <label for="timeFormat">時刻表示</label>
+                <select id="timeFormat">
+                  <option value="24">24時間表示</option>
+                  <option value="12">12時間表示</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">勤務表設定を保存</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="content-card">
+          <h2>カレンダー連携</h2>
+          <p class="help-text">
+            AppleカレンダーやGoogleカレンダーなどに勤務予定を連携するための設定です。
+          </p>
+          <div class="form-actions">
+            <button type="button" id="createCalendarLink" class="btn btn-outline">
+              カレンダー連携URLを発行
+            </button>
+          </div>
+          <div id="calendarLinkArea"></div>
+        </section>
+
+        <section class="content-card">
+          <h2>アカウント</h2>
+          <p>ログイン中のアカウントや権限を確認できます。</p>
+          <div id="accountInformation"></div>
+          <button type="button" id="logoutButton" class="btn btn-danger">
+            ログアウト
+          </button>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="js/common.js"></script>
+  <script src="js/settings.js"></script>
+</body>
+</html>
