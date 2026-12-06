@@ -1,19 +1,427 @@
-<!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f9fc"><title>Shift+｜勤務管理</title><link rel="stylesheet" href="css/style.css"></head>
-<body data-page="app">
-<aside class="sidebar"><a class="brand" href="index.html">Shift<span>+</span></a><div class="workspace"><i></i><div><b id="sideOrg">事業所</b><small>WORKSPACE</small></div></div>
-<div class="nav-label">MAIN MENU</div><button class="nav-link active" data-view="dashboard">▦　ダッシュボード</button><button class="nav-link" data-view="schedule">▤　勤務表</button><button class="nav-link" data-view="attendance">◷　打刻・勤怠</button><div class="nav-label gap-label">MANAGEMENT</div><button class="nav-link" data-view="staff">♙　スタッフ管理</button><button class="nav-link" data-view="types">▧　勤務形態</button><button class="nav-link" data-view="requests">◇　希望休</button><button class="nav-link" data-view="messages">✉　連絡・お知らせ</button><div class="nav-label gap-label">SETTINGS</div><button class="nav-link" data-view="settings">⚙　事業所設定</button>
-<div class="side-bottom"><div class="avatar" id="sideAvatar">管</div><div><b id="sideUser">管理者</b><small id="sideRole">管理者</small></div><a href="login.html" title="ログアウト" id="logout">↪</a></div></aside>
-<main><header><span class="mobile-brand brand">Shift<span>+</span></span><span class="crumb">WORKSPACE　/　<strong id="crumb">ダッシュボード</strong></span><div class="header-right">● <span>デモ環境</span></div></header>
-<section class="page active" id="dashboard"><div class="heading"><div><div class="eyebrow">OVERVIEW</div><h1>ダッシュボード</h1><p id="welcomeText">事業所の勤務状況を確認できます。</p></div><button class="primary" data-go="schedule">勤務表を確認　→</button></div><div class="stats" id="stats"></div><div class="split"><div class="panel"><div class="panel-head"><h2>本日の勤務</h2><span class="muted" id="todayLabel"></span></div><div id="todayShifts"></div></div><div class="panel notice"><div class="panel-head"><h2>お知らせ</h2><button class="secondary" data-go="messages">すべて見る</button></div><div id="recentMessages"></div></div></div><div class="panel"><div class="panel-head"><h2>スタッフ</h2><button class="secondary" data-go="staff">スタッフ管理</button></div><div class="staff-grid" id="dashboardStaff"></div></div></section>
-<section class="page" id="schedule"><div class="heading"><div><div class="eyebrow">SHIFT MANAGEMENT</div><h1>勤務表</h1><p>全体一覧・個人別・日別の勤務を管理します。</p></div><button class="primary" id="addShift">＋ 勤務を登録</button></div><div class="toolbar"><div class="month"><button id="prevMonth">‹</button><b id="monthLabel"></b><button id="nextMonth">›</button><button id="thisMonth" class="secondary">今月</button></div><div class="tabs"><button class="chosen" data-mode="list">全体一覧</button><button data-mode="person">個人別</button><button data-mode="daily">日別</button></div></div><div class="filters"><span>勤務を選択すると編集できます</span><input id="staffSearch" placeholder="スタッフ名で検索"></div><div class="schedule-wrap table-scroll" id="scheduleContent"></div><p class="hint">※勤務時間は勤務形態の設定をもとに表示します。デモデータはこのブラウザに保存されます。</p></section>
-<section class="page" id="attendance"><div class="heading"><div><div class="eyebrow">TIME CLOCK</div><h1>打刻・勤怠</h1><p>ログイン中のスタッフ本人の打刻画面です。</p></div></div><div class="split"><div class="panel"><h2>本人の打刻</h2><div style="font-size:12px;color:#8792a4">ログイン中</div><h2 id="clockName" style="font-size:22px;margin:8px 0"></h2><div id="clockStatus" class="pill">未出勤</div><p id="clockTimes"></p><div class="form-grid"><button class="primary" id="clockIn">出勤する</button><button class="secondary" id="clockOut">退勤する</button><button class="secondary" id="breakStart">休憩開始</button><button class="secondary" id="breakEnd">休憩終了</button></div></div><div class="panel"><h2>本日の勤怠メモ</h2><p>打刻はログイン中のアカウントに紐づきます。管理者でログインしていても、管理者本人の打刻として記録します。</p><p id="attendanceSummary"></p></div></div><div class="panel"><div class="panel-head"><h2>事業所の本日の勤怠</h2><span class="pill blue">管理者向け一覧</span></div><div class="table-scroll" id="attendanceTable"></div></div></section>
-<section class="page" id="staff"><div class="heading"><div><div class="eyebrow">TEAM</div><h1>スタッフ管理</h1><p>スタッフの追加・編集・在籍状態を管理します。</p></div><button class="primary" id="newStaff">＋ スタッフを追加</button></div><div class="panel"><div class="table-scroll" id="staffTable"></div></div></section>
-<section class="page" id="types"><div class="heading"><div><div class="eyebrow">SHIFT SETTINGS</div><h1>勤務形態</h1><p>勤務時間・休憩・色・集計対象を設定します。</p></div><button class="primary" id="newType">＋ 勤務形態を追加</button></div><div class="panel"><div class="type-list" id="typeList"></div></div></section>
-<section class="page" id="requests"><div class="heading"><div><div class="eyebrow">REQUESTS</div><h1>希望休</h1><p>スタッフの希望休を確認し、勤務表へ反映します。</p></div></div><div class="split"><div class="panel"><h2>希望休を提出</h2><form id="requestForm" class="form-grid"><label>希望日<input type="date" id="requestDate" required></label><label>区分<select id="requestKind"><option>希望休</option><option>有休希望</option><option>勤務希望</option></select></label><label style="grid-column:1/-1">備考<input id="requestMemo" placeholder="任意"></label><button class="primary">希望を提出</button></form></div><div class="panel"><h2>提出済みの希望</h2><div id="requestList"></div></div></div></section>
-<section class="page" id="messages"><div class="heading"><div><div class="eyebrow">COMMUNICATION</div><h1>連絡・お知らせ</h1><p>事業所内のお知らせを管理します。</p></div></div><div class="split"><div class="panel"><h2>お知らせを作成</h2><form id="messageForm" class="form-grid"><label style="grid-column:1/-1">タイトル<input id="messageTitle" required></label><label style="grid-column:1/-1">本文<input id="messageBody" required></label><label>公開範囲<select id="messageTarget"><option>全員</option><option>管理者</option></select></label><button class="primary">投稿する</button></form></div><div class="panel"><h2>お知らせ一覧</h2><div class="notice" id="messageList"></div></div></div></section>
-<section class="page" id="settings"><div class="heading"><div><div class="eyebrow">WORKSPACE SETTINGS</div><h1>事業所設定</h1><p>新規登録時に入力した基本情報を編集できます。</p></div></div><div class="panel settings"><form id="settingsForm"><label>事業所名<input id="settingOrgName" required></label><label>業種<select id="settingIndustry"><option>福祉・介護</option><option>教育</option><option>医療</option><option>小売・サービス</option><option>その他</option></select></label><label>住所<input id="settingAddress"></label><label>電話番号<input id="settingPhone"></label><label>連絡用メールアドレス<input id="settingEmail" type="email"></label><button class="primary">変更を保存</button></form><p>現在はデモ版です。保存データはこのブラウザ内に保持されます。</p></div></section>
-</main><nav class="mobile-nav"><button data-go="dashboard">▦<small>ホーム</small></button><button data-go="schedule">▤<small>勤務表</small></button><button data-go="attendance">◷<small>打刻</small></button><button data-go="staff">♙<small>スタッフ</small></button><button data-go="settings">⚙<small>設定</small></button></nav>
-<div class="toast" id="toast"></div>
-<div id="modal" hidden style="position:fixed;inset:0;background:#17243c66;z-index:30;display:grid;place-items:center;padding:15px"><div class="panel" style="width:min(480px,100%);max-height:90vh;overflow:auto"><div class="panel-head"><h2 id="modalTitle">登録</h2><button class="secondary" id="modalClose">閉じる</button></div><form id="modalForm" class="form-grid"></form></div></div>
-<script src="js/app.js"></script></body></html>
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f7fb">
+  <meta name="description" content="Shift+ 勤務管理システム">
+  <title>Shift+｜勤務管理</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="app-body">
+
+  <div class="app-shell">
+
+    <!-- サイドバー -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">S+</div>
+        <div>
+          <strong>Shift+</strong>
+          <small>勤務管理システム</small>
+        </div>
+      </div>
+
+      <div class="sidebar-org">
+        <span class="org-label">事業所</span>
+        <strong id="sidebarOrgName">事業所名</strong>
+      </div>
+
+      <nav class="side-nav">
+        <button class="nav-item active" data-go="dashboard">
+          <span>▦</span> ダッシュボード
+        </button>
+        <button class="nav-item" data-go="schedule">
+          <span>▤</span> 勤務表
+        </button>
+        <button class="nav-item" data-go="attendance">
+          <span>◷</span> 出退勤管理
+        </button>
+        <button class="nav-item" data-go="staff">
+          <span>♙</span> スタッフ管理
+        </button>
+        <button class="nav-item" data-go="types">
+          <span>◈</span> 勤務形態
+        </button>
+        <button class="nav-item" data-go="requests">
+          <span>▧</span> 休暇・希望申請
+        </button>
+        <button class="nav-item" data-go="messages">
+          <span>✉</span> お知らせ
+        </button>
+        <button class="nav-item" data-go="settings">
+          <span>⚙</span> 設定
+        </button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="user-mini">
+          <div class="avatar" id="sideAvatar">管</div>
+          <div class="user-mini-info">
+            <strong id="sideUserName">管理者</strong>
+            <small id="sideUserRole">管理者</small>
+          </div>
+        </div>
+        <button class="logout-button" id="logoutButton">ログアウト</button>
+      </div>
+    </aside>
+
+    <!-- メイン -->
+    <main class="main-area">
+
+      <header class="topbar">
+        <div>
+          <div class="breadcrumb">Shift+ <span>/</span> <strong id="pageBreadcrumb">ホーム</strong></div>
+          <h1 id="pageTitle">ダッシュボード</h1>
+        </div>
+
+        <div class="topbar-right">
+          <span class="today-label" id="todayLabel"></span>
+          <div class="top-user">
+            <div class="avatar" id="topAvatar">管</div>
+            <span id="topUserName">管理者</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="page-content">
+
+        <!-- ダッシュボード -->
+        <section class="page active" id="page-dashboard">
+
+          <div class="welcome-area">
+            <div>
+              <p class="eyebrow">WELCOME BACK</p>
+              <h2><span id="welcomeName">管理者</span> さん、お疲れさまです。</h2>
+              <p>今日の勤務状況を確認しましょう。</p>
+            </div>
+            <div class="welcome-icon">✦</div>
+          </div>
+
+          <div class="stat-grid">
+            <article class="stat-card">
+              <div class="stat-top">
+                <span>登録スタッフ</span>
+                <span class="stat-icon blue">♙</span>
+              </div>
+              <strong id="statStaff">0</strong>
+              <small>在籍スタッフ</small>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-top">
+                <span>本日の勤務予定</span>
+                <span class="stat-icon purple">▤</span>
+              </div>
+              <strong id="statScheduled">0</strong>
+              <small>勤務予定者</small>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-top">
+                <span>出勤中</span>
+                <span class="stat-icon green">◷</span>
+              </div>
+              <strong id="statWorking">0</strong>
+              <small>現在勤務中</small>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-top">
+                <span>申請待ち</span>
+                <span class="stat-icon orange">▧</span>
+              </div>
+              <strong id="statRequests">0</strong>
+              <small>未確認の申請</small>
+            </article>
+          </div>
+
+          <div class="dashboard-grid">
+            <section class="panel">
+              <div class="panel-heading">
+                <div>
+                  <h3>本日の勤務</h3>
+                  <p>今日の勤務予定一覧</p>
+                </div>
+                <button class="text-button" data-go="schedule">勤務表を見る →</button>
+              </div>
+              <div id="todaySchedule" class="table-wrap"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-heading">
+                <div>
+                  <h3>お知らせ</h3>
+                  <p>最新のお知らせ</p>
+                </div>
+                <button class="text-button" data-go="messages">すべて見る →</button>
+              </div>
+              <div id="dashboardMessages"></div>
+            </section>
+          </div>
+
+        </section>
+
+        <!-- 勤務表 -->
+        <section class="page" id="page-schedule">
+          <div class="page-toolbar">
+            <div class="toolbar-left">
+              <label class="field-inline">
+                対象年月
+                <input type="month" id="scheduleMonth">
+              </label>
+              <label class="field-inline" id="scheduleStaffFilterWrap">
+                スタッフ
+                <select id="scheduleStaffFilter">
+                  <option value="all">全員</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="toolbar-right">
+              <select id="scheduleView">
+                <option value="whole">全体勤務表</option>
+                <option value="personal">個人勤務表</option>
+                <option value="daily">日別勤務表</option>
+              </select>
+              <button class="button primary" id="addShiftButton">＋ 勤務を登録</button>
+            </div>
+          </div>
+
+          <div class="panel schedule-panel">
+            <div id="scheduleContent" class="schedule-content"></div>
+          </div>
+        </section>
+
+        <!-- 出退勤 -->
+        <section class="page" id="page-attendance">
+
+          <div class="attendance-intro">
+            <div>
+              <p class="eyebrow">TIME CLOCK</p>
+              <h2>出退勤打刻</h2>
+              <p>自分の勤務状況を確認して打刻してください。</p>
+            </div>
+            <div class="clock-display">
+              <strong id="clockTime">--:--:--</strong>
+              <span id="clockDate">----</span>
+            </div>
+          </div>
+
+          <div class="attendance-layout">
+            <section class="panel attendance-main">
+              <div class="panel-heading">
+                <div>
+                  <h3>打刻メニュー</h3>
+                  <p>ボタンを押して現在の勤務状況を記録します。</p>
+                </div>
+                <span class="status-chip" id="attendanceStatus">未出勤</span>
+              </div>
+
+              <div class="punch-grid">
+                <button class="punch-button punch-in" id="clockInButton">
+                  <span class="punch-icon">▶</span>
+                  <strong>出勤する</strong>
+                  <small>勤務を開始します</small>
+                </button>
+
+                <button class="punch-button punch-out" id="clockOutButton">
+                  <span class="punch-icon">■</span>
+                  <strong>退勤する</strong>
+                  <small>今日の勤務を終了します</small>
+                </button>
+
+                <button class="punch-button punch-break-start" id="breakStartButton">
+                  <span class="punch-icon">Ⅱ</span>
+                  <strong>休憩に入る</strong>
+                  <small>休憩を開始します</small>
+                </button>
+
+                <button class="punch-button punch-break-end" id="breakEndButton">
+                  <span class="punch-icon">▷</span>
+                  <strong>休憩を終える</strong>
+                  <small>勤務に戻ります</small>
+                </button>
+              </div>
+
+              <div class="attendance-note" id="attendanceNote">
+                出勤前です。「出勤する」ボタンから勤務を開始してください。
+              </div>
+            </section>
+
+            <section class="panel attendance-history">
+              <div class="panel-heading">
+                <div>
+                  <h3>本日の打刻記録</h3>
+                  <p>自分の打刻履歴</p>
+                </div>
+              </div>
+              <div id="myAttendanceHistory"></div>
+            </section>
+          </div>
+
+          <section class="panel admin-attendance-panel" id="adminAttendancePanel">
+            <div class="panel-heading">
+              <div>
+                <h3>スタッフ出退勤状況</h3>
+                <p>管理者用の一覧です。</p>
+              </div>
+            </div>
+            <div id="allAttendance"></div>
+          </section>
+
+        </section>
+
+        <!-- スタッフ管理 -->
+        <section class="page" id="page-staff">
+          <div class="page-toolbar">
+            <div>
+              <h3>スタッフ一覧</h3>
+              <p class="muted">スタッフ情報・権限を管理します。</p>
+            </div>
+            <button class="button primary admin-only" id="addStaffButton">＋ スタッフを追加</button>
+          </div>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <div>
+                <h3>登録スタッフ</h3>
+                <p>登録されているスタッフの一覧です。</p>
+              </div>
+              <input type="search" id="staffSearch" placeholder="名前で検索">
+            </div>
+            <div id="staffTable" class="table-wrap"></div>
+          </section>
+        </section>
+
+        <!-- 勤務形態 -->
+        <section class="page" id="page-types">
+          <div class="page-toolbar">
+            <div>
+              <h3>勤務形態の管理</h3>
+              <p class="muted">勤務時間・休憩時間・表示色を設定します。</p>
+            </div>
+            <button class="button primary admin-only" id="addTypeButton">＋ 勤務形態を追加</button>
+          </div>
+
+          <div class="type-grid" id="typeGrid"></div>
+        </section>
+
+        <!-- 休暇・希望申請 -->
+        <section class="page" id="page-requests">
+          <div class="page-toolbar">
+            <div>
+              <h3>休暇・勤務希望申請</h3>
+              <p class="muted">休暇や勤務希望を申請・確認できます。</p>
+            </div>
+            <button class="button primary" id="addRequestButton">＋ 申請する</button>
+          </div>
+
+          <section class="panel">
+            <div id="requestList"></div>
+          </section>
+        </section>
+
+        <!-- お知らせ -->
+        <section class="page" id="page-messages">
+          <div class="page-toolbar">
+            <div>
+              <h3>お知らせ</h3>
+              <p class="muted">事業所内のお知らせを共有します。</p>
+            </div>
+            <button class="button primary admin-only" id="addMessageButton">＋ お知らせを作成</button>
+          </div>
+
+          <div id="messageList" class="message-list"></div>
+        </section>
+
+        <!-- 設定 -->
+        <section class="page" id="page-settings">
+          <section class="panel settings-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>事業所設定</h3>
+                <p>事業所の基本情報を管理します。</p>
+              </div>
+            </div>
+
+            <form id="settingsForm" class="form-grid">
+              <label>
+                事業所名
+                <input type="text" id="settingOrgName" required>
+              </label>
+
+              <label>
+                業種
+                <select id="settingIndustry">
+                  <option value="学校">学校</option>
+                  <option value="福祉施設">福祉施設</option>
+                  <option value="介護施設">介護施設</option>
+                  <option value="医療機関">医療機関</option>
+                  <option value="その他">その他</option>
+                </select>
+              </label>
+
+              <label>
+                連絡用メールアドレス
+                <input type="email" id="settingEmail">
+              </label>
+
+              <div class="form-actions">
+                <button class="button primary" type="submit">設定を保存</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <div>
+                <h3>アカウント情報</h3>
+                <p>現在ログインしているアカウント</p>
+              </div>
+            </div>
+            <div id="accountInformation"></div>
+          </section>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- スマートフォン下部メニュー -->
+  <nav class="mobile-nav" aria-label="メインメニュー">
+    <button class="mobile-nav-item active" data-go="dashboard">
+      <span>▦</span><small>ホーム</small>
+    </button>
+    <button class="mobile-nav-item" data-go="schedule">
+      <span>▤</span><small>勤務表</small>
+    </button>
+    <button class="mobile-nav-item" data-go="attendance">
+      <span>◷</span><small>打刻</small>
+    </button>
+    <button class="mobile-nav-item" data-go="staff">
+      <span>♙</span><small>スタッフ</small>
+    </button>
+    <button class="mobile-nav-item" data-go="settings">
+      <span>⚙</span><small>設定</small>
+    </button>
+  </nav>
+
+  <!-- モーダル -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 id="modalTitle">登録</h2>
+        <button class="modal-close" id="modalClose" aria-label="閉じる">×</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="auth.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
