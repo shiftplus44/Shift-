@@ -1,0 +1,96 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>連絡・お知らせ｜Shift+</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="messages">
+  <div id="app-shell">
+    <aside id="sidebar"></aside>
+    <div class="app-main">
+      <header id="topbar"></header>
+      <main class="page-content">
+        <div class="page-heading">
+          <div>
+            <h1>連絡・お知らせ</h1>
+            <p>スタッフへの連絡や重要なお知らせを管理します。</p>
+          </div>
+          <button type="button" id="addMessage" class="btn btn-primary">＋ 新規作成</button>
+        </div>
+
+        <section class="content-card">
+          <div class="filter-grid">
+            <div>
+              <label for="messageCategory">表示対象</label>
+              <select id="messageCategory">
+                <option value="all">すべて</option>
+                <option value="all-staff">全体向け</option>
+                <option value="group">グループ向け</option>
+                <option value="individual">個人向け</option>
+              </select>
+            </div>
+            <div>
+              <label for="messageReadFilter">確認状況</label>
+              <select id="messageReadFilter">
+                <option value="all">すべて</option>
+                <option value="unread">未読</option>
+                <option value="read">既読</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="messageList" class="message-list">
+            <p class="empty-message">お知らせはありません。</p>
+          </div>
+        </section>
+
+        <dialog id="messageDialog" class="app-dialog">
+          <form id="messageForm">
+            <div class="dialog-heading">
+              <h2>お知らせを作成</h2>
+              <button type="button" class="dialog-close" data-close-dialog="messageDialog">×</button>
+            </div>
+
+            <input type="hidden" id="messageId">
+
+            <label for="messageTitle">タイトル</label>
+            <input type="text" id="messageTitle" required>
+
+            <label for="messageTarget">送信先</label>
+            <select id="messageTarget" required>
+              <option value="all-staff">全スタッフ</option>
+              <option value="group">グループ</option>
+              <option value="individual">個人</option>
+            </select>
+
+            <div id="messageRecipientArea" class="hidden">
+              <label for="messageRecipient">送信先スタッフ</label>
+              <select id="messageRecipient">
+                <option value="">選択してください</option>
+              </select>
+            </div>
+
+            <label for="messageBody">本文</label>
+            <textarea id="messageBody" rows="6" required></textarea>
+
+            <label class="checkbox-label">
+              <input type="checkbox" id="messagePinned">
+              重要なお知らせとして固定する
+            </label>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">投稿する</button>
+              <button type="button" class="btn btn-outline" data-close-dialog="messageDialog">閉じる</button>
+            </div>
+          </form>
+        </dialog>
+      </main>
+    </div>
+  </div>
+  <script src="js/common.js"></script>
+  <script src="js/messages.js"></script>
+</body>
+</html>
