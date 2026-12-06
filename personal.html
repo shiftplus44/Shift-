@@ -1,0 +1,71 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>個人別勤務表｜Shift+</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="personal">
+  <div id="app-shell">
+    <aside id="sidebar"></aside>
+    <div class="app-main">
+      <header id="topbar"></header>
+      <main class="page-content">
+        <div class="page-heading">
+          <div>
+            <h1>個人別勤務表</h1>
+            <p>スタッフごとの勤務予定を確認できます。</p>
+          </div>
+          <a href="shift-edit.html" class="btn btn-primary">＋ 勤務を登録</a>
+        </div>
+
+        <section class="content-card">
+          <div class="filter-grid">
+            <div>
+              <label for="personalStaff">スタッフ</label>
+              <select id="personalStaff">
+                <option value="">スタッフを選択</option>
+              </select>
+            </div>
+            <div>
+              <label for="personalMonth">対象月</label>
+              <input type="month" id="personalMonth">
+            </div>
+          </div>
+
+          <div class="view-tabs">
+            <a href="shifts.html" class="view-tab">全体一覧</a>
+            <a href="personal.html" class="view-tab active">個人別</a>
+            <a href="daily.html" class="view-tab">日別・時間軸</a>
+          </div>
+
+          <div id="personalSummary" class="summary-strip"></div>
+
+          <div class="table-wrap">
+            <table class="data-table" id="personalShiftTable">
+              <thead>
+                <tr>
+                  <th>日付</th>
+                  <th>曜日</th>
+                  <th>勤務形態</th>
+                  <th>勤務時間</th>
+                  <th>休憩</th>
+                  <th>備考</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="personalShiftBody">
+                <tr><td colspan="7">スタッフを選択してください。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="js/common.js"></script>
+  <script src="js/personal.js"></script>
+</body>
+</html>
