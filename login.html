@@ -3,57 +3,42 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f7fb">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#ffffff">
   <title>ログイン｜Shift+</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="auth-body" data-page="login">
-
+<body class="auth-body">
   <main class="auth-card">
-
     <div class="auth-logo">
-      <div class="brand-mark">S+</div>
-      <h1>Shift+</h1>
-      <p>勤務管理システム</p>
+      <a class="brand" href="login.html">
+        <span class="brand-text">Shift</span><span class="brand-plus">+</span>
+      </a>
     </div>
 
-    <h2>ログイン</h2>
-    <p class="auth-description">
-      登録したメールアドレス、またはスタッフ名を入力してください。
-    </p>
+    <h1>ログイン</h1>
+    <p class="auth-description">登録したメールアドレスでログインしてください。</p>
 
     <div id="loginError" class="auth-error" role="alert"></div>
 
     <form id="loginForm">
-
-      <label>
-        メールアドレスまたはスタッフ名
-        <input
-          type="text"
-          id="loginIdentifier"
-          name="identifier"
-          placeholder="メールアドレスまたはスタッフ名"
-          autocomplete="username"
-          required
-        >
-      </label>
-
-      <button type="submit" class="button primary">
-        ログイン
-      </button>
-
+      <label class="field-label" for="loginEmail">メールアドレス</label>
+      <input
+        type="email"
+        id="loginEmail"
+        name="email"
+        placeholder="example@example.com"
+        autocomplete="email"
+        inputmode="email"
+        required
+      >
+      <button class="button primary" type="submit">ログイン</button>
     </form>
 
-    <div class="auth-footer">
-      初めて利用する方は
+    <div class="auth-link">
+      はじめてご利用の方は
       <a href="signup.html">新規登録</a>
     </div>
-
-    <p class="auth-description" style="margin-top:22px; margin-bottom:0; text-align:center;">
-      ※現在はブラウザ内にデータを保存するデモ版です。
-    </p>
-
   </main>
 
   <script src="auth.js"></script>
