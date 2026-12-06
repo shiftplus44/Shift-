@@ -1,3 +1,4 @@
+
 "use strict";
 
 /* =========================================================
@@ -5,9 +6,9 @@
    修正版
    ・日本時間での日付処理
    ・月間全職員の罫線、土日祝日表示
-   ・日別全職員の24時間軸を修正
+   ・日別全職員：05:00～翌05:00の24時間表示
    ・前日からの夜勤も表示
-   ・月間個人カレンダーの配置修正
+   ・月間個人：日付左上、勤務形態2行目、勤務時間3行目
    ・祝日を登録・保存可能
 ========================================================= */
 
@@ -342,7 +343,6 @@ function getStaffShift(staffId, date) {
 
 /* =========================================================
    祝日管理
-   organization.settings.holidays に保存
 ========================================================= */
 
 function getRegisteredHolidays() {
@@ -489,7 +489,6 @@ function renderSchedule() {
 
 /* =========================================================
    シフトセル
-   空欄の＋・－は表示しない
 ========================================================= */
 
 function shiftCell(staffId, date) {
@@ -578,7 +577,7 @@ function renderMonthAll() {
 }
 
 /* =========================================================
-   日別・全職員：時間軸
+   時刻処理
 ========================================================= */
 
 function timeToMinutes(value) {
@@ -602,26 +601,54 @@ function getShiftRange(shift) {
   return { start, end };
 }
 
+/* =========================================================
+   日別・全職員
+   05:00～翌05:00の24時間を表示
+========================================================= */
+
+// 表示開始時刻 05:00
+const TIMELINE_START_MINUTES = 5 * 60;
+
+// 表示終了時刻 翌05:00
+const TIMELINE_END_MINUTES = TIMELINE_START_MINUTES + 1440;
+
+// 表示時間 24時間
+const TIMELINE_DURATION = 1440;
+
 /*
-  offsetMinutes:
-  当日勤務       0
-  前日からの勤務 -1440
+  dayOffset:
+    前日勤務：-1440
+    当日勤務：0
 
-  0～1440分の範囲だけを表示することで、
-  24時間軸からバーがはみ出さないようにする。
+  05:00を0%として、翌05:00を100%として配置する。
 */
-
-function renderTimelineBar(shift, offsetMinutes = 0, previousDay = false) {
+function renderTimelineBar(shift, dayOffset = 0, previousDay = false) {
   const range = getShiftRange(shift);
   if (!range) return "";
 
-  const start = Math.max(0, range.start + offsetMinutes);
-  const end = Math.min(1440, range.end + offsetMinutes);
+  // 選択日を基準にした絶対分数
+  const absoluteStart = range.start + dayOffset;
+  const absoluteEnd = range.end + dayOffset;
 
-  if (end <= start) return "";
+  // 05:00～翌05:00の範囲で切り取る
+  const clippedStart = Math.max(
+    TIMELINE_START_MINUTES,
+    absoluteStart
+  );
 
-  const left = start / 1440 * 100;
-  const width = (end - start) / 1440 * 100;
+  const clippedEnd = Math.min(
+    TIMELINE_END_MINUTES,
+    absoluteEnd
+  );
+
+  if (clippedEnd <= clippedStart) return "";
+
+  // 05:00からの経過時間に変換
+  const startFrom05 = clippedStart - TIMELINE_START_MINUTES;
+  const duration = clippedEnd - clippedStart;
+
+  const left = startFrom05 / TIMELINE_DURATION * 100;
+  const width = duration / TIMELINE_DURATION * 100;
 
   const color =
     shift.color ||
@@ -633,7 +660,8 @@ function renderTimelineBar(shift, offsetMinutes = 0, previousDay = false) {
     : `${esc(shift.typeName || "勤務")} ${esc(shift.start)}～${esc(shift.end)}`;
 
   return `
-    <button class="timeline-bar"
+    <button type="button"
+      class="timeline-bar"
       style="
         left:${left}%;
         width:${width}%;
@@ -648,20 +676,30 @@ function renderTimelineBar(shift, offsetMinutes = 0, previousDay = false) {
 
 function renderDayAll() {
   const staff = getSelectedStaffList();
+
   const previousDate = addDays(selectedDate, -1);
 
   $("#scheduleResultTitle").textContent = "日別・全職員";
 
   $("#scheduleResultDescription").textContent =
-    `${dateText(selectedDate)}の勤務時間を時間軸で表示しています。`;
+    `${dateText(selectedDate)} 05:00～翌05:00の勤務時間を表示しています。`;
+
+  // 05:00から翌05:00まで、1時間ごとの目盛り
+  const headerHours = Array.from({ length: 24 }, (_, index) => {
+    const hour = (5 + index) % 24;
+
+    return `
+      <span class="timeline-hour">
+        ${String(hour).padStart(2, "0")}:00
+      </span>
+    `;
+  }).join("");
 
   const header = `
     <div class="timeline-header">
       <div class="timeline-name">職員</div>
       <div class="timeline-hours">
-        ${Array.from({ length: 24 }, (_, i) => `
-          <span>${String(i).padStart(2, "0")}</span>
-        `).join("")}
+        ${headerHours}
       </div>
     </div>
   `;
@@ -670,10 +708,10 @@ function renderDayAll() {
     const todayShifts = getStaffShift(person.id, selectedDate);
     const previousShifts = getStaffShift(person.id, previousDate);
 
-    // 前日から翌日にまたがる勤務のみを抽出
+    // 前日から選択日の05:00を越えて続く勤務
     const overnightShifts = previousShifts.filter(shift => {
       const range = getShiftRange(shift);
-      return range && range.end > 1440;
+      return range && range.end + (-1440) > TIMELINE_START_MINUTES;
     });
 
     const bars = [
@@ -711,7 +749,10 @@ function renderDayAll() {
 }
 
 /* =========================================================
-   月間・個人：カレンダー
+   月間・個人
+   1行目：日付（左上）
+   2行目：勤務形態
+   3行目：勤務時間
 ========================================================= */
 
 function renderMonthPerson() {
@@ -727,9 +768,9 @@ function renderMonthPerson() {
     `月間・個人：${person?.name || ""}`;
 
   $("#scheduleResultDescription").textContent =
-    "日付をタップするとシフトを登録・編集できます。";
+    "日付の下に勤務形態と勤務時間を表示します。";
 
-  if (!dates.length) {
+  if (!dates.length || !person) {
     $("#scheduleContent").innerHTML =
       `<div class="empty-state">表示できる日付がありません。</div>`;
     return;
@@ -751,9 +792,30 @@ function renderMonthPerson() {
     const shifts = getStaffShift(staffId, date);
     const d = parseLocalDate(date);
     const day = d.getDate();
-    const dateClass = getDateClass(date);
 
+    const dateClass = getDateClass(date);
     const todayClass = date === today() ? "today" : "";
+
+    const shiftRows = shifts.length
+      ? shifts.map(shift => `
+          <div class="calendar-shift-entry">
+            <div class="calendar-shift-type"
+              style="border-left-color:${esc(
+                shift.color ||
+                shiftType(shift.typeId)?.color ||
+                "#3867e8"
+              )}">
+              ${esc(shift.typeName || "勤務")}
+            </div>
+
+            <div class="calendar-shift-time">
+              ${esc(shift.start || "--:--")}～${esc(shift.end || "--:--")}
+            </div>
+          </div>
+        `).join("")
+      : `
+          <div class="calendar-no-shift">勤務なし</div>
+        `;
 
     cells.push(`
       <button type="button"
@@ -764,16 +826,9 @@ function renderMonthPerson() {
 
         <span class="day-number">${day}</span>
 
-        ${shifts.map(shift => `
-          <span class="calendar-shift-chip"
-            style="background:${esc(
-              shift.color ||
-              shiftType(shift.typeId)?.color ||
-              "#3867e8"
-            )}">
-            ${esc(shift.typeName || "勤務")}
-          </span>
-        `).join("")}
+        <div class="calendar-shift-list">
+          ${shiftRows}
+        </div>
       </button>
     `);
   });
@@ -1845,7 +1900,6 @@ document.addEventListener("click", event => {
     return;
   }
 
-  // 祝日設定
   const holidayButton = event.target.closest("#holidaySettingButton");
 
   if (holidayButton) {
@@ -1853,7 +1907,6 @@ document.addEventListener("click", event => {
     return;
   }
 
-  // 月間カレンダーのセル
   const cell = event.target.closest("[data-schedule-cell]");
 
   if (cell) {
@@ -1867,7 +1920,6 @@ document.addEventListener("click", event => {
     return;
   }
 
-  // シフト編集
   const editShift = event.target.closest("[data-edit-shift]");
 
   if (editShift) {
@@ -1936,6 +1988,7 @@ document.addEventListener("click", event => {
 
 /* =========================================================
    日別時間軸の空白部分をタップして新規登録
+   05:00を開始位置として時刻を計算
 ========================================================= */
 
 $("#scheduleContent")?.addEventListener("click", event => {
@@ -1943,7 +1996,6 @@ $("#scheduleContent")?.addEventListener("click", event => {
 
   if (!track || !isAdmin()) return;
 
-  // 勤務バーを押した場合は編集処理に任せる
   if (event.target.closest("[data-edit-shift]")) return;
 
   const rect = track.getBoundingClientRect();
@@ -1955,20 +2007,36 @@ $("#scheduleContent")?.addEventListener("click", event => {
     Math.min(1, (event.clientX - rect.left) / rect.width)
   );
 
-  const minutes = Math.round(ratio * 1440 / 15) * 15;
+  // 05:00を基準に15分単位で計算
+  const minutesFrom05 = Math.round(
+    ratio * TIMELINE_DURATION / 15
+  ) * 15;
 
-  // 24:00になった場合は23:45に補正
-  const safeMinutes = Math.min(minutes, 1425);
+  const absoluteMinutes =
+    TIMELINE_START_MINUTES + minutesFrom05;
 
-  const hour = Math.floor(safeMinutes / 60);
-  const minute = safeMinutes % 60;
+  // 翌05:00を超えないようにする
+  const safeMinutes = Math.min(
+    absoluteMinutes,
+    TIMELINE_END_MINUTES - 15
+  );
+
+  const normalizedMinutes = safeMinutes % 1440;
+
+  const hour = Math.floor(normalizedMinutes / 60);
+  const minute = normalizedMinutes % 60;
 
   const start =
     `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 
+  // 翌日側の時間帯をタップした場合は翌日の日付で登録
+  const date = safeMinutes >= 1440
+    ? addDays(selectedDate, 1)
+    : selectedDate;
+
   shiftForm(null, {
     staffId: track.dataset.staffId,
-    date: selectedDate,
+    date,
     start
   });
 });
@@ -1980,7 +2048,6 @@ $("#scheduleContent")?.addEventListener("click", event => {
 $("#scheduleMonth")?.addEventListener("change", event => {
   selectedMonth = event.target.value || selectedMonth;
 
-  // 月を変更したら、選択日も同じ月に合わせる
   if (!selectedDate.startsWith(selectedMonth)) {
     selectedDate = `${selectedMonth}-01`;
   }
@@ -2072,12 +2139,332 @@ function updateClock() {
 }
 
 /* =========================================================
+   表示用CSS
+   app.jsから追加して、時間軸と個人カレンダーの配置を整える
+========================================================= */
+
+function addScheduleStyles() {
+  if ($("#shiftScheduleFixStyles")) return;
+
+  const style = document.createElement("style");
+  style.id = "shiftScheduleFixStyles";
+
+  style.textContent = `
+    /* 月間全職員 */
+    .schedule-month-table {
+      border-collapse: collapse;
+      min-width: max-content;
+      width: 100%;
+    }
+
+    .schedule-month-table th,
+    .schedule-month-table td {
+      border: 1px solid #dce2eb;
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    .schedule-month-table th {
+      padding: 8px 5px;
+      min-width: 42px;
+    }
+
+    .schedule-month-table td {
+      min-width: 54px;
+      height: 48px;
+      padding: 5px;
+    }
+
+    .schedule-month-table .person-name {
+      min-width: 100px;
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      background: #fff;
+      text-align: left;
+    }
+
+    .schedule-month-table thead .person-name {
+      z-index: 3;
+    }
+
+    .schedule-month-table .sunday,
+    .schedule-month-table .holiday {
+      background: #fff0f0;
+      color: #c62828;
+    }
+
+    .schedule-month-table .saturday {
+      background: #edf5ff;
+      color: #2459a6;
+    }
+
+    .schedule-month-table td.schedule-cell {
+      cursor: pointer;
+    }
+
+    .schedule-month-table td.schedule-cell.empty {
+      color: transparent;
+    }
+
+    .schedule-month-table .shift-name {
+      color: #263248;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: normal;
+    }
+
+    /* 日別全職員：05:00～翌05:00 */
+    .timeline-wrap {
+      width: 100%;
+      overflow-x: auto;
+      padding-bottom: 8px;
+    }
+
+    .timeline {
+      min-width: 1000px;
+      width: 100%;
+    }
+
+    .timeline-header,
+    .timeline-row {
+      display: grid;
+      grid-template-columns: 120px minmax(0, 1fr);
+    }
+
+    .timeline-header {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f7f9fc;
+      border-bottom: 1px solid #dce2eb;
+    }
+
+    .timeline-name {
+      display: flex;
+      align-items: center;
+      padding: 8px 10px;
+      border-right: 1px solid #dce2eb;
+      border-bottom: 1px solid #dce2eb;
+      background: #fff;
+      font-weight: 600;
+      min-height: 52px;
+    }
+
+    .timeline-hours {
+      display: grid;
+      grid-template-columns: repeat(24, minmax(0, 1fr));
+      min-height: 52px;
+    }
+
+    .timeline-hour {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding-left: 3px;
+      border-left: 1px solid #dce2eb;
+      color: #526078;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .timeline-track {
+      position: relative;
+      min-height: 58px;
+      border-bottom: 1px solid #dce2eb;
+      cursor: crosshair;
+      background-image:
+        repeating-linear-gradient(
+          to right,
+          transparent 0,
+          transparent calc(4.1666667% - 1px),
+          #e5e9f0 calc(4.1666667% - 1px),
+          #e5e9f0 4.1666667%
+        );
+    }
+
+    .timeline-bar {
+      position: absolute;
+      top: 10px;
+      height: 36px;
+      border: 0;
+      border-radius: 6px;
+      padding: 0 6px;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+      z-index: 1;
+    }
+
+    /* 月間個人 */
+    .person-calendar {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+      width: 100%;
+    }
+
+    .calendar-weekday {
+      text-align: center;
+      padding: 8px 2px;
+      font-weight: 700;
+      background: #f3f5f8;
+      border-radius: 5px;
+    }
+
+    .calendar-weekday.sunday {
+      color: #c62828;
+    }
+
+    .calendar-weekday.saturday {
+      color: #2459a6;
+    }
+
+    .calendar-day {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      position: relative;
+      min-width: 0;
+      min-height: 112px;
+      padding: 5px;
+      border: 1px solid #dce2eb;
+      border-radius: 6px;
+      background: #fff;
+      color: #263248;
+      text-align: left;
+      overflow: hidden;
+    }
+
+    button.calendar-day {
+      cursor: pointer;
+    }
+
+    button.calendar-day:disabled {
+      cursor: default;
+      opacity: 1;
+    }
+
+    .calendar-day.sunday,
+    .calendar-day.holiday {
+      background: #fff5f5;
+    }
+
+    .calendar-day.saturday {
+      background: #f3f8ff;
+    }
+
+    .calendar-day.today {
+      border: 2px solid #3867e8;
+    }
+
+    .calendar-day.outside {
+      background: #f7f8fa;
+      border-color: #edf0f4;
+    }
+
+    /* 日付は常にセル左上 */
+    .calendar-day .day-number {
+      display: block;
+      align-self: flex-start;
+      flex: 0 0 auto;
+      margin: 0 0 5px;
+      font-size: 13px;
+      line-height: 1.3;
+      font-weight: 800;
+      text-align: left;
+    }
+
+    .calendar-shift-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    /* 2行目：勤務形態 */
+    .calendar-shift-type {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      padding: 3px 4px;
+      border-left: 3px solid #3867e8;
+      border-radius: 2px;
+      background: #f1f4f9;
+      color: #263248;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+    }
+
+    /* 3行目：勤務時間 */
+    .calendar-shift-time {
+      display: block;
+      padding-left: 5px;
+      color: #526078;
+      font-size: 10px;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .calendar-no-shift {
+      color: #a0a8b5;
+      font-size: 10px;
+      padding: 3px 4px;
+    }
+
+    @media (max-width: 600px) {
+      .person-calendar {
+        gap: 2px;
+      }
+
+      .calendar-day {
+        min-height: 100px;
+        padding: 3px;
+      }
+
+      .calendar-day .day-number {
+        font-size: 12px;
+      }
+
+      .calendar-shift-type {
+        font-size: 9px;
+        padding: 2px;
+      }
+
+      .calendar-shift-time {
+        font-size: 9px;
+        padding-left: 2px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+
+      .calendar-no-shift {
+        font-size: 9px;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+}
+
+/* =========================================================
    初期化
 ========================================================= */
 
 function initializeApp() {
   refreshData();
   refreshUserInfo();
+
+  addScheduleStyles();
 
   if ($("#scheduleMonth")) {
     $("#scheduleMonth").value = selectedMonth;
