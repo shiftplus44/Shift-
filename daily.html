@@ -1,0 +1,59 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>日別勤務表｜Shift+</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="daily">
+  <div id="app-shell">
+    <aside id="sidebar"></aside>
+    <div class="app-main">
+      <header id="topbar"></header>
+      <main class="page-content">
+        <div class="page-heading">
+          <div>
+            <h1>日別勤務表</h1>
+            <p>時間軸でスタッフの勤務時間を確認できます。</p>
+          </div>
+          <a href="shift-edit.html" class="btn btn-primary">＋ 勤務を登録</a>
+        </div>
+
+        <section class="content-card">
+          <div class="toolbar">
+            <div class="month-selector">
+              <button type="button" id="dailyPrev" class="btn btn-outline">‹</button>
+              <input type="date" id="dailyDate">
+              <button type="button" id="dailyNext" class="btn btn-outline">›</button>
+            </div>
+            <button type="button" id="dailyRefresh" class="btn btn-outline">更新</button>
+          </div>
+
+          <div class="view-tabs">
+            <a href="shifts.html" class="view-tab">全体一覧</a>
+            <a href="personal.html" class="view-tab">個人別</a>
+            <a href="daily.html" class="view-tab active">日別・時間軸</a>
+          </div>
+
+          <div class="timeline-legend" id="timelineLegend"></div>
+
+          <div class="timeline-scroll">
+            <div id="dailyTimeline" class="daily-timeline">
+              <p class="empty-message">勤務データを読み込んでいます。</p>
+            </div>
+          </div>
+
+          <p class="help-text">
+            勤務バーを選択すると編集できます。
+            空いている時間帯からも勤務を登録できます。
+          </p>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="js/common.js"></script>
+  <script src="js/daily.js"></script>
+</body>
+</html>
