@@ -8,27 +8,34 @@
   <title>新規登録｜Shift+</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body class="auth-page">
+
+<body class="auth-page" data-page="signup">
 
   <main class="auth-container">
+
     <a href="index.html" class="logo">
       <span>Shift</span><span class="logo-plus">+</span>
     </a>
 
     <section class="auth-card auth-card-wide">
+
       <h1>アカウントを作成</h1>
-      <p class="sub-text">Shift+を利用するための情報を入力してください。</p>
+      <p class="sub-text">
+        Shift+を利用するための情報を入力してください。
+      </p>
 
       <form id="signupForm">
+
         <div class="form-grid">
+
           <div>
             <label for="organizationName">事業所・会社名</label>
             <input type="text" id="organizationName" required>
           </div>
 
           <div>
-            <label for="managerName">管理者氏名</label>
-            <input type="text" id="managerName" required>
+            <label for="signupName">管理者氏名</label>
+            <input type="text" id="signupName" required>
           </div>
 
           <div class="form-grid-full">
@@ -38,14 +45,22 @@
 
           <div>
             <label for="signupPassword">パスワード</label>
-            <input type="password" id="signupPassword" minlength="8" required>
+            <input type="password" id="signupPassword"
+                   minlength="8" required>
           </div>
 
           <div>
-            <label for="passwordConfirm">パスワード（確認）</label>
-            <input type="password" id="passwordConfirm" minlength="8" required>
+            <label for="signupPasswordConfirm">パスワード（確認）</label>
+            <input type="password" id="signupPasswordConfirm"
+                   minlength="8" required>
           </div>
+
         </div>
+
+        <div id="signupError"
+             class="error-message"
+             style="display:none;"
+             role="alert"></div>
 
         <label class="checkbox-label terms-check">
           <input type="checkbox" id="agreeTerms" required>
@@ -55,16 +70,20 @@
         <button type="submit" class="btn btn-primary btn-full">
           アカウントを作成
         </button>
+
       </form>
 
       <p class="auth-bottom">
         すでにアカウントをお持ちの方は
         <a href="index.html">ログイン</a>
       </p>
+
     </section>
+
   </main>
 
   <script src="js/common.js"></script>
   <script src="js/auth.js"></script>
+
 </body>
 </html>
