@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff"><title>Shift+｜新規登録</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="auth-page">
+  <header class="site-header"><a class="brand" href="index.html">Shift<span>+</span></a><a class="header-link" href="login.html">ログイン</a></header>
+  <main class="auth-layout">
+    <section class="auth-intro"><div class="eyebrow">SMART SHIFT MANAGEMENT</div><h1>シフト管理を、<br>もっとシンプルに。</h1><p>スタッフの希望から毎月のシフト作成まで。<br>職場に合わせて使えるシフト管理サービス。</p><div class="intro-points"><div>✓ 希望シフトの提出・回収</div><div>✓ 管理者によるシフト作成</div><div>✓ PC・スマートフォン対応</div></div></section>
+    <section class="auth-card"><div class="card-heading"><span class="eyebrow">GET STARTED</span><h2>無料でアカウントを作成</h2><p>まずは管理者アカウントと事業所を登録します。</p></div>
+      <form id="signupForm">
+        <label>事業所・施設名<input name="org" required placeholder="例：〇〇事業所"></label>
+        <label>業種<select name="industry" required><option value="">選択してください</option><option>介護・福祉</option><option>医療</option><option>教育・学校</option><option>飲食</option><option>小売・販売</option><option>宿泊・サービス</option><option>製造・物流</option><option>その他</option></select></label>
+        <label>管理者氏名<input name="name" required placeholder="例：山田 太郎"></label>
+        <label>メールアドレス<input name="email" type="email" required autocomplete="email" placeholder="example@email.com"></label>
+        <div class="form-grid"><label>パスワード<input name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="8文字以上"></label><label>パスワード（確認）<input name="confirm" type="password" minlength="8" required autocomplete="new-password" placeholder="もう一度入力"></label></div>
+        <label class="check-label"><input type="checkbox" required> 利用規約・プライバシーポリシーに同意します</label>
+        <button class="btn btn-primary btn-wide" type="submit">アカウントを作成する <span>→</span></button>
+        <p class="form-note">この試作版では入力内容をこのブラウザ内に保存します。実際のメール認証・課金はまだ行いません。</p>
+      </form>
+      <div class="auth-bottom">すでにアカウントをお持ちですか？ <a href="login.html">ログイン</a></div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body></html>
