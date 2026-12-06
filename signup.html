@@ -1,54 +1,76 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
   <title>新規登録｜Shift+</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="auth-body">
-  <main class="auth-card">
+  <main class="auth-card signup-card">
     <div class="auth-logo">
-      <a class="brand" href="signup.html">
-        <span class="brand-text">Shift</span><span class="brand-plus">+</span>
-      </a>
+      <span class="brand-text">Shift</span><span class="brand-plus">+</span>
     </div>
-
+    <p class="auth-subtitle">シフト・勤怠管理システム</p>
     <h1>事業所の新規登録</h1>
-    <p class="auth-description">事業所情報と管理者情報を入力してください。</p>
-
-    <div id="signupError" class="auth-error" role="alert"></div>
 
     <form id="signupForm">
-      <label class="field-label" for="orgName">事業所名</label>
-      <input id="orgName" name="orgName" maxlength="60" required placeholder="例：○○事業所">
+      <div class="signup-grid">
+        <div class="form-field full">
+          <label for="orgName">事業所名</label>
+          <input id="orgName" type="text" maxlength="60" required>
+        </div>
 
-      <label class="field-label" for="industry">業種</label>
-      <select id="industry" name="industry" required></select>
+        <div class="form-field">
+          <label for="industry">業種</label>
+          <select id="industry" required>
+            <option value="">選択してください</option>
+            <option>学校</option>
+            <option>福祉施設</option>
+            <option>介護施設</option>
+            <option>医療機関</option>
+            <option>保育施設</option>
+            <option>宿泊施設</option>
+            <option>飲食店</option>
+            <option>小売店</option>
+            <option>その他</option>
+          </select>
+        </div>
 
-      <label class="field-label" for="adminName">管理者名</label>
-      <input id="adminName" name="adminName" maxlength="40" required placeholder="例：山田 太郎">
+        <div class="form-field">
+          <label for="adminName">管理者氏名</label>
+          <input id="adminName" type="text" maxlength="40" required>
+        </div>
 
-      <label class="field-label" for="signupEmail">メールアドレス</label>
-      <input
-        type="email"
-        id="signupEmail"
-        name="email"
-        autocomplete="email"
-        inputmode="email"
-        required
-        placeholder="example@example.com"
-      >
+        <div class="form-field full">
+          <label for="signupEmail">メールアドレス</label>
+          <input id="signupEmail" type="email" autocomplete="username" required>
+        </div>
 
-      <button class="button primary" type="submit">事業所を登録する</button>
+        <div class="form-field">
+          <label for="signupPassword">パスワード</label>
+          <input id="signupPassword" type="password" minlength="8"
+                 autocomplete="new-password" required>
+        </div>
+
+        <div class="form-field">
+          <label for="signupPasswordConfirm">パスワード確認</label>
+          <input id="signupPasswordConfirm" type="password" minlength="8"
+                 autocomplete="new-password" required>
+        </div>
+      </div>
+
+      <p class="form-hint">パスワードは8文字以上で設定してください。</p>
+      <p class="form-error" id="signupError" role="alert"></p>
+      <button class="button primary auth-submit" type="submit">事業所を登録する</button>
     </form>
 
-    <div class="auth-link">
-      登録済みの方は
+    <div class="auth-footer">
+      <span>すでに登録済みの方は</span>
       <a href="login.html">ログイン</a>
     </div>
+    <p class="auth-note">※デモ版では、このブラウザに登録した情報を使用します。</p>
   </main>
 
   <script src="auth.js"></script>
