@@ -1,4 +1,3 @@
-
 "use strict";
 
 /* =========================================================
@@ -605,26 +604,6 @@ function renderSchedule() {
     if (staff.some(person => person.id === previous)) {
       staffSelect.value = previous;
     }
-  }
-
-  const content = $("#scheduleContent");
-
-  if (selectedScheduleView === "month-all") {
-    renderMonthAll(content);
-  } else if (selectedScheduleView === "day-all") {
-    renderDayAll(content);
-  } else {
-    renderMonthPerson(content);
-  }
-}
-
-
-      </option>
-    `).join("");
-
-    if (staff.some(person => person.id === previous)) {
-      staffSelect.value = previous;
-    }
 
     if (!isAdmin()) {
       staffSelect.value = currentStaff.id;
@@ -1219,8 +1198,6 @@ function shiftForm(shift = null, defaults = {}) {
         ${shift ? `
           <button type="button"
             class="danger-button"
-
-
             id="deleteShiftButton">
             削除
           </button>
@@ -1822,7 +1799,6 @@ function deleteType(id) {
   if (!confirm(`${type.name}を勤務種類一覧から削除しますか？\n過去に登録した勤務記録の名称・時間はそのまま残ります。`)) {
     return;
   }
-
 
   organization.shiftTypes =
     organization.shiftTypes.filter(item => item.id !== id);
