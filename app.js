@@ -1,3 +1,4 @@
+
 "use strict";
 
 /* =========================================================
@@ -143,7 +144,7 @@ function refreshData() {
 function refreshUserInfo() {
   const orgName = organization.name || "事業所";
   const name = currentStaff.name || "ユーザー";
-  const role = currentStaff.roleLabel || (isAdmin() ? "管理者" : "スタッフ");
+  const role = isAdmin() ? "管理者" : "スタッフ";
 
   if ($("#sidebarOrgName")) {
     $("#sidebarOrgName").textContent = orgName;
@@ -344,13 +345,12 @@ $("#modalBackdrop")?.addEventListener("click", event => {
 function renderDashboard() {
   const staffCount = activeStaff().length;
 
-  const activeIds = new Set(activeStaff().map(person => person.id));
   const monthShifts = organization.shifts.filter(shift =>
-    activeIds.has(shift.staffId) && shift.date?.startsWith(selectedMonth)
+    shift.date?.startsWith(selectedMonth)
   );
 
   const todayShifts = organization.shifts.filter(shift =>
-    activeIds.has(shift.staffId) && shift.date === today()
+    shift.date === today()
   );
 
   const todayAttendance = organization.attendance.filter(item =>
@@ -1376,8 +1376,6 @@ function chooseShiftForCell(staffId, date) {
     <button type="button"
       class="button primary"
       id="addAnotherShift"
-      data-staff-id="${esc(staffId)}"
-      data-date="${esc(date)}"
       style="width:100%">
       ＋ 追加登録
     </button>
@@ -1413,17 +1411,14 @@ function renderStaff() {
   }
 
   const list = activeStaff();
-  const inactive = (organization.staff || []).filter(person => person.active === false);
 
   $("#staffContent").innerHTML = list.length ? `
     <table class="data-table">
       <thead>
         <tr>
           <th>氏名</th>
-          <th>雇用形態</th>
-          <th>役職</th>
-          <th>権限</th>
           <th>メールアドレス</th>
+          <th>権限</th>
           <th>操作</th>
         </tr>
       </thead>
@@ -1432,10 +1427,12 @@ function renderStaff() {
         ${list.map(person => `
           <tr>
             <td>${esc(person.name)}</td>
-            <td>${esc(person.employmentType || "未設定")}</td>
-            <td>${esc(person.position || "未設定")}</td>
-            <td>${person.role === "admin" ? "管理者" : "スタッフ"}</td>
             <td>${esc(person.email || "未登録")}</td>
+            <td>
+              ${person.role === "admin"
+                ? "管理者"
+                : "スタッフ"}
+            </td>
             <td>
               <div class="inline-actions">
                 <button type="button"
@@ -1456,17 +1453,10 @@ function renderStaff() {
       </tbody>
     </table>
   ` : `
-    <div class="empty-state">スタッフが登録されていません。</div>
+    <div class="empty-state">
+      スタッフが登録されていません。
+    </div>
   `;
-
-  if (inactive.length) {
-    $("#staffContent").insertAdjacentHTML("beforeend", `
-      <h3 style="margin-top:24px">利用停止中のスタッフ</h3>
-      <div class="table-wrap"><table class="data-table"><thead><tr><th>氏名</th><th>雇用形態</th><th>役職</th><th>状態</th><th>操作</th></tr></thead><tbody>
-        ${inactive.map(person => `<tr><td>${esc(person.name)}</td><td>${esc(person.employmentType || "未設定")}</td><td>${esc(person.position || "未設定")}</td><td><span class="badge">利用停止</span></td><td><button type="button" class="icon-button" data-restore-staff="${esc(person.id)}">利用再開</button></td></tr>`).join("")}
-      </tbody></table></div>
-    `);
-  }
 }
 
 function staffForm(person = null) {
@@ -1506,32 +1496,11 @@ function staffForm(person = null) {
             </option>
           </select>
         </div>
-
-        <div class="full">
-          <label for="staffEmploymentType">雇用形態・採用区分</label>
-          <select id="staffEmploymentType">
-            ${["正規職員", "期間採用職員", "契約職員", "パート職員", "アルバイト", "派遣職員", "その他"].map(value => `<option value="${value}" ${(person?.employmentType || "正規職員") === value ? "selected" : ""}>${value}</option>`).join("")}
-          </select>
-        </div>
-
-        <div class="full">
-          <label for="staffPosition">役職</label>
-          <input id="staffPosition" maxlength="40"
-            value="${esc(person?.position || "")}"
-            placeholder="例：施設長、課長、係長、主任（役職がない場合は空欄）">
-        </div>
-
-        <div class="full">
-          <label for="staffRoleLabel">画面上の表示名（任意）</label>
-          <input id="staffRoleLabel" maxlength="30"
-            value="${esc(person?.roleLabel || (person?.role === "admin" ? "管理者" : "スタッフ"))}"
-            placeholder="例：職員">
-        </div>
       </div>
 
       <p class="form-hint">
-        権限はアプリを操作できる範囲、雇用形態と役職は職員情報です。それぞれ別々に管理されます。
-        役職がない場合は空欄で構いません。スタッフのログイン用アカウント発行は別途対応が必要です。
+        メールアドレスは任意です。
+        スタッフのログイン用アカウント発行は別途対応が必要です。
       </p>
 
       <div class="modal-actions">
@@ -1575,9 +1544,6 @@ function staffForm(person = null) {
       person.name = name;
       person.email = email;
       person.role = $("#staffRole").value;
-      person.roleLabel = $("#staffRoleLabel").value.trim() || (person.role === "admin" ? "管理者" : "スタッフ");
-      person.employmentType = $("#staffEmploymentType").value;
-      person.position = $("#staffPosition").value.trim();
 
       organization.shifts.forEach(shift => {
         if (shift.staffId === person.id) {
@@ -1596,9 +1562,6 @@ function staffForm(person = null) {
         name,
         email,
         role: $("#staffRole").value,
-        roleLabel: $("#staffRoleLabel").value.trim() || ($( "#staffRole").value === "admin" ? "管理者" : "スタッフ"),
-        employmentType: $("#staffEmploymentType").value,
-        position: $("#staffPosition").value.trim(),
         active: true,
         createdAt: new Date().toISOString()
       });
@@ -1816,7 +1779,16 @@ function deleteType(id) {
 
   if (!type) return;
 
-  if (!confirm(`${type.name}を勤務種類一覧から削除しますか？\n過去に登録した勤務記録の名称・時間はそのまま残ります。`)) {
+  const used = organization.shifts.some(shift =>
+    shift.typeId === id
+  );
+
+  if (used) {
+    showToast("使用中の勤務種類は削除できません。");
+    return;
+  }
+
+  if (!confirm(`${type.name}を削除しますか？`)) {
     return;
   }
 
@@ -2062,7 +2034,10 @@ function requestForm() {
         <div class="full">
           <label for="requestCategory">申請区分</label>
           <select id="requestCategory">
-            ${(organization.leaveTypes || ["有給休暇", "希望休", "特別休暇", "その他"]).map(name => `<option>${esc(name)}</option>`).join("")}
+            <option>有給休暇</option>
+            <option>希望休</option>
+            <option>特別休暇</option>
+            <option>その他</option>
           </select>
         </div>
 
@@ -2119,153 +2094,836 @@ function requestForm() {
   });
 }
 
+function changeRequestStatus(id, status) {
+  if (!requireAdmin()) return;
 
-/* =========================================================
-   休暇種類管理
-========================================================= */
-function renderLeaveTypes() {
-  const host = $("#leaveTypesContent");
-  if (!host) return;
-  if (!isAdmin()) { host.innerHTML = ""; return; }
-  const types = organization.leaveTypes || [];
-  host.innerHTML = types.length ? types.map((name, index) => `
-    <div class="list-row"><strong>${esc(name)}</strong>
-      <div class="inline-actions">
-        <button type="button" class="icon-button" data-edit-leave-type="${index}">編集</button>
-        <button type="button" class="icon-button" data-delete-leave-type="${index}">削除</button>
-      </div>
-    </div>`).join("") : `<div class="empty-state">休暇種類がありません。</div>`;
-}
-function leaveTypeForm(index = null) {
-  if (!requireAdmin()) return;
-  const old = index === null ? "" : organization.leaveTypes[index];
-  openModal(index === null ? "休暇種類の追加" : "休暇種類の編集", `
-    <form id="leaveTypeForm"><label for="leaveTypeName">休暇種類名</label>
-      <input id="leaveTypeName" maxlength="30" required value="${esc(old || "")}">
-      <div class="modal-actions"><button type="button" class="button secondary" id="cancelLeaveType">キャンセル</button><button class="button primary" type="submit">保存</button></div>
-    </form>`);
-  $("#cancelLeaveType").addEventListener("click", closeModal);
-  $("#leaveTypeForm").addEventListener("submit", event => {
-    event.preventDefault();
-    const name = $("#leaveTypeName").value.trim();
-    if (!name) return;
-    organization.leaveTypes ||= [];
-    if (organization.leaveTypes.some((v, i) => v === name && i !== index)) return showToast("同じ名前が登録されています。");
-    if (index === null) organization.leaveTypes.push(name);
-    else {
-      const oldName = organization.leaveTypes[index];
-      organization.leaveTypes[index] = name;
-      // 過去の申請表示も新しい名称にそろえる
-      organization.requests.forEach(item => { if (item.category === oldName) item.category = name; });
-    }
-    saveData(); closeModal(); renderLeaveTypes(); renderRequests(); showToast("休暇種類を保存しました。");
-  });
-}
-function deleteLeaveType(index) {
-  if (!requireAdmin()) return;
-  const name = organization.leaveTypes[index];
-  if (!name) return;
-  if (organization.requests.some(item => item.category === name)) return showToast("申請で使用中の種類は削除できません。");
-  if (!confirm(`「${name}」を削除しますか？`)) return;
-  organization.leaveTypes.splice(index, 1); saveData(); renderLeaveTypes(); showToast("休暇種類を削除しました。");
+  const request = organization.requests.find(item =>
+    item.id === id
+  );
+
+  if (!request) return;
+
+  request.status = status;
+  request.updatedAt = new Date().toISOString();
+
+  saveData();
+  renderRequests();
+  renderDashboard();
+
+  showToast(`申請を${status}しました。`);
 }
 
 /* =========================================================
    お知らせ
 ========================================================= */
+
 function renderMessages() {
-  const host = $("#messagesContent");
-  if (!host) return;
-  const list = [...(organization.messages || [])].sort((a,b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-  host.innerHTML = list.length ? list.map(item => `
-    <div class="list-row"><div><strong>${esc(item.title)}</strong><div style="white-space:pre-wrap;margin-top:5px">${esc(item.body || "")}</div><small class="muted">${esc(item.createdAt ? item.createdAt.slice(0,10) : "")}</small></div>
-    ${isAdmin() ? `<button type="button" class="icon-button" data-delete-message="${esc(item.id)}">削除</button>` : ""}</div>`).join("") : `<div class="empty-state">お知らせはありません。</div>`;
+  if (!$("#messagesContent")) return;
+
+  const list = [...organization.messages]
+    .sort((a, b) =>
+      (b.createdAt || "").localeCompare(a.createdAt || "")
+    );
+
+  $("#messagesContent").innerHTML = list.length
+    ? list.map(item => `
+        <div class="list-row">
+          <div>
+            <strong>${esc(item.title)}</strong>
+
+            <div class="muted">
+              ${esc(item.createdAt?.slice(0, 10) || "")}
+            </div>
+
+            <p style="margin:6px 0 0;white-space:pre-wrap">
+              ${esc(item.body || "")}
+            </p>
+          </div>
+
+          ${isAdmin() ? `
+            <button type="button"
+              class="icon-button"
+              data-delete-message="${esc(item.id)}">
+              削除
+            </button>
+          ` : ""}
+        </div>
+      `).join("")
+    : `<div class="empty-state">お知らせはありません。</div>`;
 }
+
 function messageForm() {
   if (!requireAdmin()) return;
-  openModal("お知らせ作成", `<form id="messageForm"><label for="messageTitle">タイトル</label><input id="messageTitle" maxlength="80" required><label class="field-label" for="messageBody">本文</label><textarea id="messageBody" rows="5" required></textarea><div class="modal-actions"><button type="button" class="button secondary" id="cancelMessage">キャンセル</button><button type="submit" class="button primary">投稿</button></div></form>`);
+
+  openModal("お知らせ作成", `
+    <form id="messageForm">
+      <label for="messageTitle">タイトル</label>
+      <input id="messageTitle"
+        required maxlength="80">
+
+      <label class="field-label" for="messageBody">
+        本文
+      </label>
+
+      <textarea id="messageBody"
+        rows="5"
+        required></textarea>
+
+      <div class="modal-actions">
+        <button type="button"
+          class="button secondary"
+          id="cancelMessage">
+          キャンセル
+        </button>
+
+        <button type="submit"
+          class="button primary">
+          公開する
+        </button>
+      </div>
+    </form>
+  `);
+
   $("#cancelMessage").addEventListener("click", closeModal);
+
   $("#messageForm").addEventListener("submit", event => {
     event.preventDefault();
-    organization.messages.push({ id: uid("message"), title: $("#messageTitle").value.trim(), body: $("#messageBody").value.trim(), createdAt: new Date().toISOString(), author: currentStaff.name });
-    saveData(); closeModal(); renderMessages(); renderDashboard(); showToast("お知らせを投稿しました。");
+
+    const title = $("#messageTitle").value.trim();
+    const body = $("#messageBody").value.trim();
+
+    if (!title || !body) {
+      showToast("タイトルと本文を入力してください。");
+      return;
+    }
+
+    organization.messages.push({
+      id: uid("message"),
+      title,
+      body,
+      createdAt: new Date().toISOString(),
+      createdBy: currentStaff.id
+    });
+
+    saveData();
+    closeModal();
+    renderMessages();
+    renderDashboard();
+
+    showToast("お知らせを公開しました。");
   });
+}
+
+function deleteMessage(id) {
+  if (!requireAdmin()) return;
+
+  if (!confirm("このお知らせを削除しますか？")) {
+    return;
+  }
+
+  organization.messages =
+    organization.messages.filter(item => item.id !== id);
+
+  saveData();
+  renderMessages();
+  renderDashboard();
+
+  showToast("お知らせを削除しました。");
 }
 
 /* =========================================================
-   設定・初期化・イベント
+   設定
 ========================================================= */
-function saveSettings(event) {
+
+$("#settingsForm")?.addEventListener("submit", event => {
   event.preventDefault();
+
   if (!requireAdmin()) return;
+
   organization.name = $("#settingsOrgName").value.trim();
   organization.industry = $("#settingsIndustry").value;
-  if (!organization.name) return showToast("事業所名を入力してください。");
-  saveData(); refreshUserInfo(); showToast("事業所設定を保存しました。");
-}
-function bindAppEvents() {
-  $$("[data-go]").forEach(button => button.addEventListener("click", () => navigateTo(button.dataset.go)));
-  $("#logoutButton")?.addEventListener("click", authLogout);
-  $("#settingsForm")?.addEventListener("submit", saveSettings);
-  $("#addStaffButton")?.addEventListener("click", () => staffForm());
-  $("#addTypeButton")?.addEventListener("click", () => typeForm());
-  $("#addRequestButton")?.addEventListener("click", requestForm);
-  $("#addMessageButton")?.addEventListener("click", messageForm);
-  $("#addShiftButton")?.addEventListener("click", () => shiftForm());
-  $("#holidaySettingButton")?.addEventListener("click", openHolidaySettings);
-  $("#scheduleMonth")?.addEventListener("change", event => { selectedMonth = event.target.value || selectedMonth; renderSchedule(); renderDashboard(); });
-  $("#scheduleDate")?.addEventListener("change", event => { selectedDate = event.target.value || selectedDate; renderSchedule(); });
-  $("#scheduleStaffFilter")?.addEventListener("change", renderSchedule);
-  $$("[data-schedule-view]").forEach(button => button.addEventListener("click", () => setScheduleView(button.dataset.scheduleView)));
-  $("#clockInButton")?.addEventListener("click", () => punch("clockIn"));
-  $("#clockOutButton")?.addEventListener("click", () => punch("clockOut"));
-  $("#breakStartButton")?.addEventListener("click", () => punch("breakStart"));
-  $("#breakEndButton")?.addEventListener("click", () => punch("breakEnd"));
 
-  document.addEventListener("click", event => {
-    const target = event.target.closest("button"); if (!target) return;
-    if (target.dataset.editStaff) staffForm(getStaff(target.dataset.editStaff));
-    if (target.dataset.deleteStaff) deleteStaff(target.dataset.deleteStaff);
-    if (target.dataset.restoreStaff) {
-      if (!requireAdmin()) return;
-      const person = getStaff(target.dataset.restoreStaff); if (!person) return;
-      person.active = true; saveData(); renderAll(); showToast("スタッフの利用を再開しました。");
-    }
-    if (target.dataset.editType) typeForm(shiftType(target.dataset.editType));
-    if (target.dataset.deleteType) deleteType(target.dataset.deleteType);
-    if (target.dataset.editLeaveType !== undefined) leaveTypeForm(Number(target.dataset.editLeaveType));
-    if (target.dataset.deleteLeaveType !== undefined) deleteLeaveType(Number(target.dataset.deleteLeaveType));
-    if (target.dataset.deleteMessage) {
-      if (!requireAdmin() || !confirm("このお知らせを削除しますか？")) return;
-      organization.messages = organization.messages.filter(item => item.id !== target.dataset.deleteMessage); saveData(); renderMessages(); renderDashboard(); showToast("お知らせを削除しました。");
-    }
-    if (target.dataset.requestStatus) {
-      if (!requireAdmin()) return;
-      const item = organization.requests.find(row => row.id === target.dataset.requestStatus);
-      if (item) { item.status = target.dataset.status; item.updatedAt = new Date().toISOString(); saveData(); renderRequests(); renderDashboard(); }
-    }
-    if (target.dataset.scheduleCell !== undefined) chooseShiftForCell(target.dataset.staffId, target.dataset.date);
-    if (target.dataset.selectShift) {
-      const selected = organization.shifts.find(item => item.id === target.dataset.selectShift);
-      if (selected) shiftForm(selected);
-    }
-    if (target.id === "addAnotherShift") shiftForm(null, { staffId: target.dataset.staffId, date: target.dataset.date });
-  });
+  saveData();
+  refreshUserInfo();
 
-  $("#scheduleContent")?.addEventListener("click", event => {
-    const cell = event.target.closest("[data-schedule-cell]");
-    if (cell) chooseShiftForCell(cell.dataset.staffId, cell.dataset.date);
+  showToast("設定を保存しました。");
+});
+
+/* =========================================================
+   イベント登録
+========================================================= */
+
+document.addEventListener("click", event => {
+  const nav = event.target.closest("[data-go]");
+
+  if (nav) {
+    navigateTo(nav.dataset.go);
+    return;
+  }
+
+  const holidayButton =
+    event.target.closest("#holidaySettingButton");
+
+  if (holidayButton) {
+    openHolidaySettings();
+    return;
+  }
+
+  const cell = event.target.closest("[data-schedule-cell]");
+
+  if (cell) {
+    if (!isAdmin()) return;
+
+    chooseShiftForCell(
+      cell.dataset.staffId,
+      cell.dataset.date
+    );
+
+    return;
+  }
+
+  const editShift =
+    event.target.closest("[data-edit-shift]");
+
+  if (editShift) {
+    if (!isAdmin()) return;
+
+    const shift = organization.shifts.find(item =>
+      item.id === editShift.dataset.editShift
+    );
+
+    if (shift) {
+      shiftForm(shift);
+    }
+
+    return;
+  }
+
+  const editStaff =
+    event.target.closest("[data-edit-staff]");
+
+  if (editStaff) {
+    if (!requireAdmin()) return;
+
+    staffForm(getStaff(editStaff.dataset.editStaff));
+    return;
+  }
+
+  const removeStaff =
+    event.target.closest("[data-delete-staff]");
+
+  if (removeStaff) {
+    deleteStaff(removeStaff.dataset.deleteStaff);
+    return;
+  }
+
+  const editType =
+    event.target.closest("[data-edit-type]");
+
+  if (editType) {
+    typeForm(shiftType(editType.dataset.editType));
+    return;
+  }
+
+  const removeType =
+    event.target.closest("[data-delete-type]");
+
+  if (removeType) {
+    deleteType(removeType.dataset.deleteType);
+    return;
+  }
+
+  const requestButton =
+    event.target.closest("[data-request-status]");
+
+  if (requestButton) {
+    changeRequestStatus(
+      requestButton.dataset.requestStatus,
+      requestButton.dataset.status
+    );
+
+    return;
+  }
+
+  const removeMessage =
+    event.target.closest("[data-delete-message]");
+
+  if (removeMessage) {
+    deleteMessage(removeMessage.dataset.deleteMessage);
+    return;
+  }
+
+  const view =
+    event.target.closest("[data-schedule-view]");
+
+  if (view) {
+    setScheduleView(view.dataset.scheduleView);
+  }
+});
+
+/* =========================================================
+   日別時間軸の空白部分をタップして新規登録
+   05:00を開始位置として15分単位で計算
+========================================================= */
+
+$("#scheduleContent")?.addEventListener("click", event => {
+  const track = event.target.closest("[data-timeline-track]");
+
+  if (!track || !isAdmin()) return;
+
+  // 勤務バーを押した場合は新規登録しない
+  if (event.target.closest("[data-edit-shift]")) {
+    return;
+  }
+
+  const rect = track.getBoundingClientRect();
+
+  if (!rect.width) return;
+
+  const ratio = Math.max(
+    0,
+    Math.min(1, (event.clientX - rect.left) / rect.width)
+  );
+
+  const minutesFrom05 =
+    Math.round(ratio * TIMELINE_DURATION / 15) * 15;
+
+  const absoluteMinutes =
+    TIMELINE_START_MINUTES + minutesFrom05;
+
+  const safeMinutes = Math.min(
+    absoluteMinutes,
+    TIMELINE_END_MINUTES - 15
+  );
+
+  const dateOffset = Math.floor(safeMinutes / 1440);
+  const normalizedMinutes = safeMinutes % 1440;
+
+  const hour = Math.floor(normalizedMinutes / 60);
+  const minute = normalizedMinutes % 60;
+
+  const start =
+    `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+
+  const date = addDays(selectedDate, dateOffset);
+
+  shiftForm(null, {
+    staffId: track.dataset.staffId,
+    date,
+    start
   });
-  $("#leaveTypeAddButton")?.addEventListener("click", () => leaveTypeForm());
+});
+
+/* =========================================================
+   スケジュールの年月・日付・職員変更
+========================================================= */
+
+$("#scheduleMonth")?.addEventListener("change", event => {
+  selectedMonth = event.target.value || selectedMonth;
+
+  if (!selectedDate.startsWith(selectedMonth)) {
+    selectedDate = `${selectedMonth}-01`;
+  }
+
+  renderSchedule();
+});
+
+$("#scheduleDate")?.addEventListener("change", event => {
+  selectedDate = event.target.value || today();
+  selectedMonth = selectedDate.slice(0, 7);
+
+  renderSchedule();
+});
+
+$("#scheduleStaffFilter")?.addEventListener("change", () => {
+  renderSchedule();
+});
+
+/* =========================================================
+   追加ボタン
+========================================================= */
+
+$("#addShiftButton")?.addEventListener("click", () => {
+  if (!requireAdmin()) return;
+
+  shiftForm(null, { date: selectedDate });
+});
+
+$("#addStaffButton")?.addEventListener("click", () => {
+  staffForm();
+});
+
+$("#addTypeButton")?.addEventListener("click", () => {
+  typeForm();
+});
+
+$("#addRequestButton")?.addEventListener("click", () => {
+  requestForm();
+});
+
+$("#addMessageButton")?.addEventListener("click", () => {
+  messageForm();
+});
+
+/* =========================================================
+   勤怠打刻
+========================================================= */
+
+$("#clockInButton")?.addEventListener("click", () => {
+  punch("in");
+});
+
+$("#clockOutButton")?.addEventListener("click", () => {
+  punch("out");
+});
+
+$("#breakStartButton")?.addEventListener("click", () => {
+  punch("breakStart");
+});
+
+$("#breakEndButton")?.addEventListener("click", () => {
+  punch("breakEnd");
+});
+
+$("#attendanceNote")?.addEventListener("change", () => {
+  const record = getTodayAttendance();
+
+  if (!record) return;
+
+  record.note = $("#attendanceNote").value;
+
+  saveData();
+});
+
+/* =========================================================
+   ログアウト
+========================================================= */
+
+$("#logoutButton")?.addEventListener("click", () => {
+  if (confirm("ログアウトしますか？")) {
+    authLogout();
+  }
+});
+
+/* =========================================================
+   時計
+========================================================= */
+
+function updateClock() {
+  const now = new Date();
+
+  if ($("#clockDate")) {
+    $("#clockDate").textContent =
+      now.toLocaleDateString("ja-JP", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        weekday: "short"
+      });
+  }
+
+  if ($("#clockTime")) {
+    $("#clockTime").textContent =
+      now.toLocaleTimeString("ja-JP", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+  }
 }
+
+/* =========================================================
+   表示用CSS
+========================================================= */
+
+function addScheduleStyles() {
+  if ($("#shiftScheduleFixStyles")) return;
+
+  const style = document.createElement("style");
+  style.id = "shiftScheduleFixStyles";
+
+  style.textContent = `
+    [hidden] {
+      display: none !important;
+    }
+
+    /* SVGアイコン */
+    .side-nav .nav-item svg,
+    .welcome-icon svg,
+    .stat-icon svg {
+      width: 19px;
+      height: 19px;
+      flex: 0 0 19px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* スケジュール表示タブ */
+    .schedule-view-tabs-top {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .schedule-view-tabs-top .schedule-tab,
+    .schedule-view-tabs-top .schedule-tab-button {
+      min-height: 38px;
+    }
+
+    /* シフト追加ボタン */
+    .schedule-filter-row #addShiftButton {
+      min-height: 40px;
+      height: 40px;
+      padding: 0 16px;
+      font-size: 14px;
+      line-height: 1;
+      width: auto;
+      flex: 0 0 auto;
+    }
+
+    /* 月間全職員 */
+    .schedule-month-table {
+      border-collapse: collapse;
+      min-width: max-content;
+      width: 100%;
+    }
+
+    .schedule-month-table th,
+    .schedule-month-table td {
+      border: 1px solid #dce2eb;
+      text-align: center;
+      vertical-align: middle;
+      box-sizing: border-box;
+    }
+
+    .schedule-month-table th {
+      padding: 8px 5px;
+      min-width: 42px;
+    }
+
+    .schedule-month-table td {
+      min-width: 54px;
+      height: 48px;
+      padding: 5px;
+    }
+
+    .schedule-month-table .person-name {
+      min-width: 100px;
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      background: #fff;
+      text-align: left;
+    }
+
+    .schedule-month-table thead .person-name {
+      z-index: 3;
+    }
+
+    .schedule-month-table .sunday,
+    .schedule-month-table .holiday {
+      background: #fff0f0;
+      color: #c62828;
+    }
+
+    .schedule-month-table .saturday {
+      background: #edf5ff;
+      color: #2459a6;
+    }
+
+    .schedule-month-table td.schedule-cell {
+      cursor: pointer;
+    }
+
+    .schedule-month-table td.schedule-cell.empty {
+      color: transparent;
+    }
+
+    .schedule-month-table .shift-name {
+      color: #263248;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: normal;
+    }
+
+    /* 日別全職員：05:00～翌05:00 */
+    .timeline-wrap {
+      width: 100%;
+      overflow-x: auto;
+      padding-bottom: 8px;
+    }
+
+    .timeline {
+      min-width: 1000px;
+      width: 100%;
+    }
+
+    .timeline-header,
+    .timeline-row {
+      display: grid;
+      grid-template-columns: 120px minmax(0, 1fr);
+    }
+
+    .timeline-header {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f7f9fc;
+      border-bottom: 1px solid #dce2eb;
+    }
+
+    .timeline-name {
+      display: flex;
+      align-items: center;
+      padding: 8px 10px;
+      border-right: 1px solid #dce2eb;
+      border-bottom: 1px solid #dce2eb;
+      background: #fff;
+      font-weight: 600;
+      min-height: 52px;
+      box-sizing: border-box;
+    }
+
+    .timeline-hours {
+      display: grid;
+      grid-template-columns: repeat(24, minmax(0, 1fr));
+      min-height: 52px;
+      box-sizing: border-box;
+    }
+
+    .timeline-hour {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding-left: 3px;
+      border-left: 1px solid #dce2eb;
+      color: #526078;
+      font-size: 11px;
+      white-space: nowrap;
+      box-sizing: border-box;
+      min-width: 0;
+    }
+
+    .timeline-track {
+      position: relative;
+      min-height: 58px;
+      border-bottom: 1px solid #dce2eb;
+      cursor: crosshair;
+      box-sizing: border-box;
+
+      background-image:
+        repeating-linear-gradient(
+          to right,
+          #e5e9f0 0,
+          #e5e9f0 1px,
+          transparent 1px,
+          transparent calc(100% / 24)
+        );
+    }
+
+    .timeline-bar {
+      position: absolute;
+      top: 10px;
+      height: 36px;
+      border: 0;
+      border-radius: 6px;
+      padding: 0 6px;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+      z-index: 1;
+      box-sizing: border-box;
+    }
+
+    /* 月間個人 */
+    .person-calendar {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+      width: 100%;
+    }
+
+    .calendar-weekday {
+      text-align: center;
+      padding: 8px 2px;
+      font-weight: 700;
+      background: #f3f5f8;
+      border-radius: 5px;
+    }
+
+    .calendar-weekday.sunday {
+      color: #c62828;
+    }
+
+    .calendar-weekday.saturday {
+      color: #2459a6;
+    }
+
+    .calendar-day {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      position: relative;
+      min-width: 0;
+      min-height: 112px;
+      padding: 5px;
+      border: 1px solid #dce2eb;
+      border-radius: 6px;
+      background: #fff;
+      color: #263248;
+      text-align: left;
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+
+    button.calendar-day {
+      cursor: pointer;
+    }
+
+    button.calendar-day:disabled {
+      cursor: default;
+      opacity: 1;
+    }
+
+    .calendar-day.sunday,
+    .calendar-day.holiday {
+      background: #fff5f5;
+    }
+
+    .calendar-day.saturday {
+      background: #f3f8ff;
+    }
+
+    .calendar-day.today {
+      border: 2px solid #3867e8;
+    }
+
+    .calendar-day.outside {
+      background: #f7f8fa;
+      border-color: #edf0f4;
+    }
+
+    .calendar-day .day-number {
+      display: block;
+      align-self: flex-start;
+      flex: 0 0 auto;
+      margin: 0 0 5px;
+      font-size: 13px;
+      line-height: 1.3;
+      font-weight: 800;
+      text-align: left;
+    }
+
+    .calendar-shift-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .calendar-shift-type {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      padding: 3px 4px;
+      border-left: 3px solid #3867e8;
+      border-radius: 2px;
+      background: #f1f4f9;
+      color: #263248;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+      box-sizing: border-box;
+    }
+
+    .calendar-shift-time {
+      display: block;
+      padding-left: 5px;
+      color: #526078;
+      font-size: 10px;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .calendar-no-shift {
+      color: #a0a8b5;
+      font-size: 10px;
+      padding: 3px 4px;
+    }
+
+    @media (max-width: 600px) {
+      .person-calendar {
+        gap: 2px;
+      }
+
+      .calendar-day {
+        min-height: 100px;
+        padding: 3px;
+      }
+
+      .calendar-day .day-number {
+        font-size: 12px;
+      }
+
+      .calendar-shift-type {
+        font-size: 9px;
+        padding: 2px;
+      }
+
+      .calendar-shift-time {
+        font-size: 9px;
+        padding-left: 2px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+
+      .calendar-no-shift {
+        font-size: 9px;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+}
+
+/* =========================================================
+   初期化
+========================================================= */
+
 function initializeApp() {
-  if (!authRequireLogin()) return;
-  organization = authGetOrganization(); currentStaff = authGetCurrentStaff();
-  if (!organization || !currentStaff) { authLogout(); return; }
-  organization.leaveTypes ||= ["有給休暇", "希望休", "特別休暇", "その他"];
-  bindAppEvents(); refreshUserInfo();
-  if ($("#scheduleMonth")) $("#scheduleMonth").value = selectedMonth;
-  if ($("#scheduleDate")) $("#scheduleDate").value = selectedDate;
-  renderAll(); renderLeaveTypes(); navigateTo("dashboard");
+  refreshData();
+  refreshUserInfo();
+
+  addScheduleStyles();
+
+  if ($("#scheduleMonth")) {
+    $("#scheduleMonth").value = selectedMonth;
+  }
+
+  if ($("#scheduleDate")) {
+    $("#scheduleDate").value = selectedDate;
+  }
+
+  setScheduleView("month-all");
+  navigateTo("dashboard");
+
+  updateClock();
+  renderAll();
 }
-document.addEventListener("DOMContentLoaded", initializeApp);
+
+initializeApp();
+
+setInterval(updateClock, 1000);
