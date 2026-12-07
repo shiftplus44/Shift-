@@ -1,3 +1,4 @@
+
 "use strict";
 
 /* =========================================================
@@ -77,6 +78,9 @@ function authNormalizeOrganization(org) {
   org.attendance = Array.isArray(org.attendance) ? org.attendance : [];
   org.requests = Array.isArray(org.requests) ? org.requests : [];
   org.messages = Array.isArray(org.messages) ? org.messages : [];
+  org.leaveTypes = Array.isArray(org.leaveTypes) && org.leaveTypes.length
+    ? org.leaveTypes
+    : ["有給休暇", "希望休", "特別休暇", "その他"];
   org.settings ||= {};
 
   org.staff = org.staff.map(person => ({
@@ -85,6 +89,7 @@ function authNormalizeOrganization(org) {
     name: person.name || "名前未設定",
     email: authEmail(person.email),
     role: person.role === "admin" ? "admin" : "staff",
+    roleLabel: String(person.roleLabel || (person.role === "admin" ? "管理者" : "スタッフ")),
     active: person.active !== false
   }));
 
@@ -222,6 +227,7 @@ function authCreateOrganization(formData, passwordData) {
     attendance: [],
     requests: [],
     messages: [],
+    leaveTypes: ["有給休暇", "希望休", "特別休暇", "その他"],
     settings: {}
   };
 }
