@@ -45,3 +45,4 @@ body.dark-mode .apple-calendar,body.dark-mode .personal-calendar{background:#151
 body.dark-mode .apple-day,body.dark-mode .personal-day{border-top-color:#26314a;color:#e8edf7}
 body.dark-mode .apple-event{color:#c6d0e6}
 body.dark-mode .event-row{border-color:#26314a}
+.outing-punch{margin-bottom:20px;border:1px solid #c9dcff;background:linear-gradient(135deg,rgba(57,120,232,.08),rgba(255,255,255,.9))}
