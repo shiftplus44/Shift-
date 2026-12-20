@@ -46,3 +46,10 @@ body.dark-mode .apple-day,body.dark-mode .personal-day{border-top-color:#26314a;
 body.dark-mode .apple-event{color:#c6d0e6}
 body.dark-mode .event-row{border-color:#26314a}
 .outing-punch{margin-bottom:20px;border:1px solid #c9dcff;background:linear-gradient(135deg,rgba(57,120,232,.08),rgba(255,255,255,.9))}
+.task-panel,.notice-panel{margin-bottom:16px}
+.task-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff7ed;
+  border:1px solid #fed7aa;border-radius:14px;padding:12px 14px;margin-top:8px;font:inherit;cursor:pointer}
+.task-row span:first-child{flex:1;font-weight:700;font-size:14px}
+.task-row b{color:#c2410c}
+.task-arrow{color:#9aa3b8;font-size:18px}
+.status-panel{margin-bottom:16px}

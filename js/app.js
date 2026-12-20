@@ -240,29 +240,25 @@
   const outingList=outingToday.map(r=>{const st=r.backAt?(r.directHome?"直帰済み":"帰着済み"):r.outAt?"外出中":"外出予定";const sub=escapeHTML(r.destination||"行き先未入力")+(r.outAt?" ・ "+r.outAt+"出発":"")+(r.backAt?" ・ "+r.backAt+(r.directHome?"直帰":"帰着"):"")+(r.directHome&&!r.backAt?" ・ 直帰予定":"");return row(staffName(r.staffId),sub,`<span class="pill ${r.outAt&&!r.backAt?"blue":"orange"}">${st}</span>`);}).join("");
   const leaveList=leaving.map(sh=>row(staffName(sh.staffId),escapeHTML(shiftLabel(sh)),`<span class="pill orange">休暇中</span>`)).join("");
   const pendingList=pending.slice(0,6).map(r=>`<article class="dashboard-request-row"><div class="dashboard-request-main"><b>${escapeHTML(staffName(r.staffId))}</b><small>${requestKind(r)} ・ ${reqDates(r)}</small><small>${escapeHTML(reqDetail(r))}${r.note?" ・ "+escapeHTML(r.note):""}</small></div><div class="dashboard-request-actions"><span class="pill orange">承認待ち</span>${canReview(r)?`<button class="text-button" data-action="request-status" data-id="${r.id}" data-status="承認">承認</button><button class="text-button danger-text" data-action="request-status" data-id="${r.id}" data-status="却下">却下</button>`:""}</div></article>`).join("");
+  const forgot=admin?data.attendance.filter(a=>a.clockIn&&!a.clockOut&&a.date<today):[];
+  const notices=data.messages.slice().reverse().slice(0,3);
+  const todayEvents=sharedEvents().filter(e=>e.date===today).sort((a,b)=>String(a.time||"").localeCompare(String(b.time||"")));
+  const taskRow=(label,count,page)=>count?`<button type="button" class="task-row" data-page="${page}"><span>${label}</span><b>${count}件</b><span class="task-arrow">›</span></button>`:"";
+  const adminTasks=admin&&(pending.length||forgot.length)?`<section class="panel task-panel"><div class="panel-head"><div><h2>管理者の対応事項</h2><p>承認と打刻忘れの確認</p></div></div>${taskRow("承認待ちの申請",pending.length,"requests")}${taskRow("退勤打刻忘れの可能性",forgot.length,"records")}</section>`:"";
+  const myPending=!admin&&pending.length?`<section class="panel task-panel"><div class="panel-head"><div><h2>自分の申請</h2><p>承認待ち</p></div></div>${taskRow("承認待ちの申請",pending.length,"requests")}</section>`:"";
+  const noticePanel=notices.length?`<section class="panel notice-panel"><div class="panel-head"><div><h2>お知らせ</h2><p>事業所からの連絡</p></div><button class="text-button" data-page="messages">すべて見る →</button></div><div class="activity-list">${notices.map(m=>`<div class="activity"><span class="activity-dot"></span><div><b>${escapeHTML(m.title)}</b><small>${formatDate(m.date)} ・ ${escapeHTML(m.body.slice(0,60))}</small></div></div>`).join("")}</div></section>`:"";
+  const eventPanel=todayEvents.length?`<section class="panel"><div class="panel-head"><div><h2>今日の予定</h2><p>事業所の共有予定 ・ ${todayEvents.length}件</p></div><button class="text-button" data-page="events">カレンダーを見る →</button></div>${todayEvents.map(e=>`<article class="event-row"><span class="event-bar" style="background:${escapeHTML(e.color||"#ff3b30")}"></span><div class="event-main"><b>${escapeHTML(e.title)}</b><small>${e.time?escapeHTML(e.time)+(e.endTime?"〜"+escapeHTML(e.endTime):""):"終日"}${e.note?" ・ "+escapeHTML(e.note):""}</small></div></article>`).join("")}</section>`:"";
+  const shiftPanel=`<section class="panel"><div class="panel-head"><div><h2>本日の勤務予定</h2><p>${formatDate(today,true)}</p></div><button class="text-button" data-page="shifts">勤務表を見る →</button></div><div class="schedule-list">${todayShifts.length?todayShifts.map(s=>{const ty=type(s.typeId);return row(staffName(s.staffId),`${ty?.start||"—"}〜${ty?.end||"—"}`,`<span class="shift-tag">${escapeHTML(ty?.name||"")}</span>`)}).join(""):`<div class="empty">本日の勤務登録はありません。</div>`}</div></section>`;
   return heading("ダッシュボード","職員の現在の状況を確認できます。")+
-  `<div class="stats-grid status-stats">
-   ${stat("勤務中",working.length+" 人","出勤済み・退勤前","◷").replace("stat-card","stat-card tone-green")}
-   ${stat("外出・出張中",outing.length+" 人","出発打刻済み・帰着前","➚").replace("stat-card","stat-card tone-blue")}
-   ${stat("休暇中",leaving.length+" 人","本日の休暇","☂").replace("stat-card","stat-card tone-orange")}
-   ${stat("承認待ち",pending.length+" 件",admin?"全職員の未承認申請":"自分の未承認申請","☷").replace("stat-card","stat-card tone-red")}
-  </div>
-  ${`<div class="quick-actions"><button class="quick-action" data-page="attendance"><span>◴</span><b>出退勤打刻</b><small>出勤・退勤を記録</small></button><button class="quick-action" data-page="shifts"><span>▦</span><b>勤務表</b><small>今月の予定を確認</small></button><button class="quick-action" data-page="requests"><span>☷</span><b>${admin?"申請・承認":"申請する"}</b><small>${admin?"承認待ちを確認":"休暇・勤務希望"}</small></button></div>`}
-  ${outingPunchCard()}
-  ${!admin&&isPartTime(me)?payCard(me,currentPayMonth()):""}
-  ${admin?(()=>{const pts=active.filter(isPartTime);if(!pts.length)return "";const mp=currentPayMonth();const rows=pts.map(st=>{const p=plannedPay(st,mp),a=actualPay(st,mp);return `<div class="payroll-row"><b>${escapeHTML(st.name)}</b><span>時給 ${yen(hourlyWage(st))}</span><span>見込み <b>${yen(p.total)}</b></span><span>実績 <b>${yen(a.total)}</b></span><span>交通費 <b>${yen(a.transport)}</b></span></div>`;}).join("");return `<section class="panel payroll-panel"><div class="panel-head"><div><h2>パート・アルバイト給与</h2><p>${payPeriod(mp).label} ・ ${payPeriod(mp).rangeLabel} ・ 交通費込み</p></div><button class="text-button" data-action="export-payroll">給与CSV出力</button></div>${rows}</section>`;})():""}
-  ${leaveBalanceCard(currentStaff())}
-  ${(()=>{const evs=sharedEvents().filter(e=>e.date===today).sort((a,b)=>String(a.time||"").localeCompare(String(b.time||"")));return evs.length?`<section class="panel" style="margin-bottom:20px"><div class="panel-head"><div><h2>今日の予定</h2><p>事業所の共有予定 ・ ${evs.length}件</p></div><button class="text-button" data-page="events">カレンダーを見る →</button></div>${evs.map(e=>`<article class="event-row"><span class="event-bar" style="background:${escapeHTML(e.color||"#ff3b30")}"></span><div class="event-main"><b>${escapeHTML(e.title)}</b><small>${e.time?escapeHTML(e.time)+(e.endTime?"〜"+escapeHTML(e.endTime):""):"終日"}${e.note?" ・ "+escapeHTML(e.note):""}</small></div></article>`).join("")}</section>`:"";})()}
-  ${admin?(()=>{const forgot=data.attendance.filter(a=>a.clockIn&&!a.clockOut&&a.date<today);return forgot.length?`<section class="panel check-panel"><div class="panel-head"><div><h2>退勤打刻忘れの可能性</h2><p>${forgot.length}件</p></div></div><ul class="check-list">${forgot.map(a=>`<li>${escapeHTML(staffName(a.staffId))}さん：${formatDate(a.date,true)} ${a.clockIn}に出勤し、退勤が記録されていません</li>`).join("")}</ul></section>`:"";})():""}
-  <div class="status-grid">
-   ${panel("勤務中の職員",working.length+" 人",workingList,"勤務中の職員はいません。")}
-   ${panel("本日の外出・出張",outingToday.length+" 人",outingList,"本日の外出・出張はありません。")}
-   ${panel("休暇中の職員",leaving.length+" 人",leaveList,"本日休暇の職員はいません。")}
-   <section class="panel status-panel"><div class="panel-head"><div><h2>承認待ちの申請</h2><p>${admin?"全職員":"自分の申請"} ・ ${pending.length} 件</p></div><button class="text-button" data-page="requests">申請を確認 →</button></div><div class="activity-list">${pendingList||'<div class="empty">承認待ちの申請はありません。</div>'}</div></section>
-  </div>
-  <div class="dashboard-grid"><section class="panel"><div class="panel-head"><div><h2>本日の勤務予定</h2><p>${formatDate(today,true)}</p></div><button class="text-button" data-page="shifts">勤務表を見る →</button></div><div class="schedule-list">${todayShifts.length?todayShifts.map(s=>{const t=type(s.typeId);return row(staffName(s.staffId),`${t?.start||"—"}〜${t?.end||"—"}`,`<span class="shift-tag">${escapeHTML(t?.name||"")}</span>`)}).join(""):`<div class="empty">本日の勤務登録はありません。</div>`}</div></section><section class="panel"><div class="panel-head"><div><h2>最近のお知らせ</h2><p>事業所からの連絡</p></div><button class="text-button" data-page="messages">すべて見る →</button></div><div class="activity-list">${data.messages.slice().reverse().slice(0,4).map(m=>`<div class="activity"><span class="activity-dot"></span><div><b>${escapeHTML(m.title)}</b><small>${formatDate(m.date)} ・ ${escapeHTML(m.body.slice(0,48))}</small></div></div>`).join("")||'<div class="empty">お知らせはありません。</div>'}</div></section></div>`;
+  noticePanel+adminTasks+myPending+outingPunchCard()+eventPanel+
+  panel("本日の外出・出張",outingToday.length+" 人",outingList,"本日の外出・出張はありません。")+
+  shiftPanel+
+  panel("出勤中の職員",working.length+" 人",workingList,"出勤中の職員はいません。")+
+  panel("休暇中の職員",leaving.length+" 人",leaveList,"本日休暇の職員はいません。")+
+  (!admin&&isPartTime(me)?payCard(me,currentPayMonth()):"")+
+  (admin?(()=>{const pts=active.filter(isPartTime);if(!pts.length)return "";const mp=currentPayMonth();const rows=pts.map(st=>{const pp=plannedPay(st,mp),aa=actualPay(st,mp);return `<div class="payroll-row"><b>${escapeHTML(st.name)}</b><span>時給 ${yen(hourlyWage(st))}</span><span>見込み <b>${yen(pp.total)}</b></span><span>実績 <b>${yen(aa.total)}</b></span><span>交通費 <b>${yen(aa.transport)}</b></span></div>`;}).join("");return `<section class="panel payroll-panel"><div class="panel-head"><div><h2>パート・アルバイト給与</h2><p>${payPeriod(mp).label} ・ ${payPeriod(mp).rangeLabel} ・ 交通費込み</p></div><button class="text-button" data-action="export-payroll">給与CSV出力</button></div>${rows}</section>`;})():"")+
+  leaveBalanceCard(currentStaff());
  }
-
  function shifts(){
   const [yy,mm]=month.split("-").map(Number),days=new Date(yy,mm,0).getDate();
   const dates=Array.from({length:days},(_,i)=>`${month}-${String(i+1).padStart(2,"0")}`);
