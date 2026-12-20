@@ -53,3 +53,6 @@ body.dark-mode .event-row{border-color:#26314a}
 .task-row b{color:#c2410c}
 .task-arrow{color:#9aa3b8;font-size:18px}
 .status-panel{margin-bottom:16px}
+.dept-filter{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--muted)}
+.dept-filter select{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit}
+.search-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
