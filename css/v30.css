@@ -12,8 +12,6 @@ body{background:var(--bg)}
 .stat-card.tone-blue::before{background:#4457c9}
 .stat-card.tone-orange::before{background:#d98a2b}
 .stat-card.tone-red::before{background:#c94f57}
-.pay-card{background:linear-gradient(135deg,#26315e,#33428a);box-shadow:0 16px 36px rgba(38,49,94,.28)}
-.pay-progress i{background:#d98a2b}
 .outing-punch{border-color:#d9def5;background:#f5f6fd}
 .notice-panel::before{background:#d98a2b}
 .punch-btn.in{background:#1e8a63}

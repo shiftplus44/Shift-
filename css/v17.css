@@ -38,5 +38,5 @@ body.dark-mode .quick-action{background:#151e31;border-color:#26314a;color:#e8ed
   .sidebar,.topbar,.bottom-nav,.heading-actions,.toolbar,.search-row,.app-footer,.quick-actions{display:none!important}
   .page-content{padding:0;max-width:none}
   body{background:#fff}
-  .panel,.content-card,.stat-card,.pay-card{box-shadow:none;break-inside:avoid}
+  .panel,.content-card,.stat-card{box-shadow:none;break-inside:avoid}
 }
