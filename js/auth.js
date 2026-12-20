@@ -17,12 +17,29 @@ document.addEventListener("DOMContentLoaded",()=>{
    ShiftStore.setSession({email:u.email,name:linkedStaff?.name||u.name,role:adminRole?"admin":"staff"});
    location.href="index.html";
  });
+ const inviteToken=new URLSearchParams(location.search).get("invite");
+ if(signup&&inviteToken){
+   const data=ShiftStore.load(),inv=(data.invites||[]).find(i=>i.token===inviteToken&&!i.usedAt),st=inv&&(data.staff||[]).find(s=>s.id===inv.staffId);
+   const orgInput=$("#org");if(orgInput){orgInput.required=false;orgInput.closest("label").style.display="none";}
+   if(st){$("#name").value=st.name;if(st.email)$("#email").value=st.email;const h=document.querySelector("h1,h2");if(h)h.textContent=st.name+" さんの登録";$("#authMessage").textContent="招待URLからの登録です。メールアドレスとパスワードを設定してください。";}
+   else $("#authMessage").textContent="この招待URLは無効か、すでに使用されています。管理者に再発行を依頼してください。";
+ }
  if(signup)signup.addEventListener("submit",e=>{
    e.preventDefault();
    const data=ShiftStore.load(),email=$("#email").value.trim();
    if(data.users.some(u=>u.email.toLowerCase()===email.toLowerCase())){
      $("#authMessage").textContent="このメールアドレスはすでに登録されています。";
      return;
+   }
+   if(inviteToken){
+     const inv=(data.invites||[]).find(i=>i.token===inviteToken&&!i.usedAt),st=inv&&(data.staff||[]).find(s=>s.id===inv.staffId);
+     if(!st){$("#authMessage").textContent="この招待URLは無効か、すでに使用されています。";return;}
+     const role=["admin","administrator","管理者"].includes(String(st.role||"").trim().toLowerCase())?"admin":"staff";
+     const user={name:st.name,email,password:$("#password").value,role,staffId:st.id};
+     data.users.push(user);st.email=email;inv.usedAt=new Date().toISOString();
+     ShiftStore.save(data);
+     ShiftStore.setSession({email,name:st.name,role});
+     location.href="index.html";return;
    }
    const user={name:$("#name").value.trim(),email,password:$("#password").value,role:"admin"};
    data.users.push(user);

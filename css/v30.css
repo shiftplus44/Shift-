@@ -30,3 +30,15 @@ body.dark-mode .org-switch{background:#1a2033}
 .auth-card{box-shadow:0 24px 55px rgba(30,41,59,.14)}
 .org-dot{background:#2f9e77;box-shadow:0 0 0 4px rgba(47,158,119,.15)}
 .bottom-nav-item.active span{background:var(--pale)}
+.staff-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-bottom:20px}
+.staff-card{background:#fff;border:1px solid transparent;border-radius:16px;box-shadow:var(--shadow-border);padding:14px}
+body.dark-mode .staff-card{background:#1a2033}
+.staff-card-top{display:flex;align-items:center;gap:10px}
+.staff-card-name{flex:1;min-width:0;display:grid;gap:2px}
+.staff-card-name b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.staff-card-name small{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.staff-card-meta{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:11px;color:var(--muted)}
+.staff-card-meta span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.staff-card-actions{display:flex;gap:4px;margin-top:10px;padding-top:10px;border-top:1px solid oklch(0 0 0/.05)}
+.staff-card-actions .text-button{flex:1;padding:6px 2px;border-radius:8px}
+@media(hover:hover){.staff-card-actions .text-button:hover{background:var(--pale)}}
