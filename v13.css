@@ -1,0 +1,31 @@
+/* ===== Shift+ v13 ===== */
+/* ロゴ（画像のみ） */
+.logo{display:inline-flex}
+.logo-img{display:block;height:30px;width:auto;max-width:100%}
+.sidebar .brand{padding:0 8px 26px}
+.sidebar .logo-img{height:32px}
+.auth-brand .logo-img{height:46px}
+.topbar-logo .logo-img{height:24px}
+body.dark-mode .logo-img{background:#fff;border-radius:9px;padding:3px 9px;box-sizing:content-box}
+
+/* 入力欄のはみ出し対策（iPhoneの日付・時刻入力を含む） */
+input,select,textarea{max-width:100%;min-width:0}
+label,.modal-form>*,.form-grid>*,.form-card>*{min-width:0}
+.modal-form,.form-grid{max-width:100%}
+input[type=date],input[type=time],input[type=month],input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-height:44px;line-height:normal;text-align:left}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;min-width:0}
+input[type=color]{width:100%;min-height:44px}
+select{width:100%;text-overflow:ellipsis}
+input[type=checkbox],input[type=radio]{width:auto;min-width:0}
+.modal{max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);overflow-y:auto;overflow-x:hidden}
+.toolbar input,.toolbar select{min-width:0;max-width:100%}
+.form-card label,.form-card input,.form-card select{max-width:100%}
+
+/* 出退勤：大きな2ボタン */
+.punch-buttons{gap:14px}
+.punch-btn{min-height:92px;font-size:22px}
+.rec-future{cursor:default!important;background:#f7f8fa!important;color:#b3bac6}
+.rec-edit button:disabled{opacity:.35;cursor:not-allowed}
+body.dark-mode .rec-future{background:#171e29!important;color:#566176}
+.modal-footer{position:sticky;bottom:-22px;background:#fff;padding:12px 0 2px;margin-top:10px}
+body.dark-mode .modal-footer{background:#1b222e}
