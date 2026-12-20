@@ -1,0 +1,61 @@
+/* v41: 洗練と使いやすさ（frontend-design / web-design-guidelines / motion-design 視点）
+   方向性は維持：スレート＋インディゴ1色、状態色は意味で固定。
+   余白のリズム、文字の階層、操作の手応えを整える。 */
+:root{
+ --ink:#1c2534;--muted:#54637a;--line:#e3e8ef;--bg:#f3f5f7;
+ --blue:#4253c4;--blue-dark:#34439f;--pale:#e9ebfa;
+ --ease:cubic-bezier(.22,1,.36,1);
+}
+body{letter-spacing:.01em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3{letter-spacing:-.01em;text-wrap:balance}
+.page-head h1,.page-title{font-size:22px;font-weight:750}
+.panel,.content-card{border-radius:18px;padding:20px}
+.panel h2,.panel h3{font-size:15px;font-weight:700;margin-bottom:12px}
+/* ナビ：現在地を静かに、はっきりと */
+.nav-item{border-radius:10px;transition:background .18s var(--ease),color .18s var(--ease)}
+.nav-item.active{font-weight:700;box-shadow:inset 2px 0 0 var(--blue)}
+@media(hover:hover){.nav-item:not(.active):hover{background:#eef1f5}}
+body.dark-mode .nav-item:not(.active):hover{background:#1e2739}
+.nav-caption{letter-spacing:.08em;font-size:10.5px}
+/* ボタン：押せる感と状態 */
+.btn{border-radius:10px;font-weight:650;transition:background .16s var(--ease),transform .12s var(--ease),box-shadow .16s var(--ease)}
+.btn:active{transform:scale(.98)}
+.btn.primary{box-shadow:0 1px 2px rgba(52,67,159,.25)}
+.btn:disabled{opacity:.45;box-shadow:none;transform:none}
+.icon-button{transition:background .16s var(--ease),transform .12s var(--ease)}
+.icon-button:active{transform:scale(.94)}
+/* 入力：フォーカスを迷わせない */
+input,select,textarea{border-radius:10px;transition:border-color .16s var(--ease),box-shadow .16s var(--ease)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(66,83,196,.16)}
+label{font-weight:600}
+/* 表：行の区切りと数字の揃い */
+table{font-variant-numeric:tabular-nums}
+th{font-size:11.5px;letter-spacing:.04em;color:var(--muted);font-weight:700}
+td,th{padding-top:10px;padding-bottom:10px}
+@media(hover:hover){tbody tr{transition:background .14s var(--ease)}tbody tr:hover{background:#f7f9fc}body.dark-mode tbody tr:hover{background:#1c2536}}
+/* 状態ピル：意味色は固定、形は統一 */
+.pill,.badge,.status-pill{border-radius:999px;font-weight:700;letter-spacing:.02em}
+/* ページ遷移：控えめな一拍だけ */
+@keyframes page-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.page,.page-content{animation:page-in .28s var(--ease)}
+/* モーダル・トースト */
+.modal-card,.dialog-card{border-radius:20px}
+.toast{border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.18)}
+/* 打刻：主役は大きく、状態は色で */
+.punch-btn{letter-spacing:.04em}
+.punch-btn:disabled{filter:saturate(.35)}
+/* 空表示：次の一手が分かる静けさ */
+.empty-state,.empty{color:var(--muted);line-height:1.7}
+/* スマホ：指の届く大きさと余白 */
+@media(max-width:700px){
+ .panel,.content-card{border-radius:16px;padding:16px}
+ .page-head h1,.page-title{font-size:20px}
+ .btn{min-height:42px}
+ input,select,textarea{font-size:16px} /* iOSの自動拡大を防ぐ */
+ .bottom-nav-item{transition:color .16s var(--ease)}
+ .bottom-nav-item:active{transform:scale(.96)}
+}
+@media(prefers-reduced-motion:reduce){
+ .page,.page-content{animation:none}
+ .btn,.nav-item,.icon-button,input,select,textarea{transition:none}
+}
