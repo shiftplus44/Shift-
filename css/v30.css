@@ -1,0 +1,25 @@
+/* v30: 落ち着いた色に統一（スレート＋インディゴ1色、状態色は意味で固定） */
+:root{
+ --ink:#1e293b;--muted:#64748b;--line:#e2e8f0;--bg:#f4f6f8;
+ --blue:#4457c9;--blue-dark:#3546a8;--pale:#eceefb;
+ --green:#1e8a63;--red:#c94f57;
+ --grad:linear-gradient(135deg,#4457c9,#4457c9);
+}
+body{background:var(--bg)}
+.nav-item.active{background:var(--pale);color:var(--blue-dark)}
+.org-switch{background:#f8fafc}
+.stat-card.tone-green::before{background:#2f9e77}
+.stat-card.tone-blue::before{background:#4457c9}
+.stat-card.tone-orange::before{background:#d98a2b}
+.stat-card.tone-red::before{background:#c94f57}
+.pay-card{background:linear-gradient(135deg,#26315e,#33428a);box-shadow:0 16px 36px rgba(38,49,94,.28)}
+.pay-progress i{background:#d98a2b}
+.outing-punch{border-color:#d9def5;background:#f5f6fd}
+.notice-panel::before{background:#d98a2b}
+.punch-btn.in{background:#1e8a63}
+.punch-btn.out{background:#c94f57}
+.btn.primary{background:var(--blue)}
+.btn.primary:hover{background:var(--blue-dark)}
+body.dark-mode{--ink:#e2e8f0;--muted:#94a3b8;--line:#2b3548;--bg:#11161f;--pale:#232a45}
+body.dark-mode .outing-punch{background:#1a2033;border-color:#2b3560}
+body.dark-mode .org-switch{background:#1a2033}
