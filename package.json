@@ -3,6 +3,6 @@
   "private": true,
   "description": "Shift+ 勤務管理アプリ（LocalStorageデモ版）",
   "scripts": {
-    "test": "node --test tests/payroll.test.js"
+    "test": "node --check js/app.js && node --check js/auth.js && node --check js/storage.js && node --check js/common.js"
   }
 }

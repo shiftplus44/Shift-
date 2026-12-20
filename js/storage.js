@@ -2,7 +2,7 @@
  const KEY="shiftPlusDemoData", SESSION="shiftPlusDemoSession";
  const today=new Date(), y=today.getFullYear(), m=today.getMonth()+1, pad=n=>String(n).padStart(2,"0");
  const seed={
-  org:{name:"サンプル事業所",address:"千葉県",phone:"",closingDay:"末日",hourlyWage:1200,lateNightPremiumRate:25,transportPerDay:500,overtimePremiumRate:25,annualIncomeLimit:1030000,minStaffPerDay:2,lockedMonths:[]},
+  org:{name:"サンプル事業所",address:"千葉県",phone:"",closingDay:"末日",minStaffPerDay:2,lockedMonths:[]},
   currentUser:{name:"管理者",email:"admin@example.com",role:"admin"},
   users:[
    {name:"管理者",email:"admin@example.com",password:"demo123",role:"admin"},
@@ -13,9 +13,9 @@
   ],
   staff:[
    {id:"s1",name:"山田 太郎",role:"管理者",employment:"常勤",email:"yamada@example.com",active:true},
-   {id:"s2",name:"佐藤 花子",role:"職員",employment:"アルバイト",hourlyWage:1200,paidLeaveDays:10,email:"sato@example.com",active:true},
-   {id:"s3",name:"鈴木 一郎",role:"職員",employment:"パート",hourlyWage:1250,transportPerDay:600,paidLeaveDays:10,email:"suzuki@example.com",active:true},
-   {id:"s4",name:"田中 美咲",role:"職員",employment:"パート",hourlyWage:1150,email:"tanaka@example.com",active:true},
+   {id:"s2",name:"佐藤 花子",role:"職員",employment:"アルバイト",paidLeaveDays:10,email:"sato@example.com",active:true},
+   {id:"s3",name:"鈴木 一郎",role:"職員",employment:"パート",paidLeaveDays:10,email:"suzuki@example.com",active:true},
+   {id:"s4",name:"田中 美咲",role:"職員",employment:"パート",email:"tanaka@example.com",active:true},
    {id:"s5",name:"高橋 健",role:"管理者",employment:"常勤",email:"takahashi@example.com",active:true}
   ],
   types:[

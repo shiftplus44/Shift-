@@ -1,7 +1,7 @@
 {
   "name": "Shift+ 勤務管理",
   "short_name": "Shift+",
-  "description": "シフト・勤怠・パート/アルバイト給与の自動計算",
+  "description": "シフト・勤怠・申請の管理",
   "lang": "ja",
   "start_url": "./index.html",
   "scope": "./",
@@ -9,6 +9,11 @@
   "background_color": "#f4f6f8",
   "theme_color": "#4457c9",
   "icons": [
-    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ]
 }
