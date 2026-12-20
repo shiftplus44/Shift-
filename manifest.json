@@ -1,0 +1,14 @@
+{
+  "name": "Shift+ 勤務管理",
+  "short_name": "Shift+",
+  "description": "シフト・勤怠・パート/アルバイト給与の自動計算",
+  "lang": "ja",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f4fb",
+  "theme_color": "#2f6fed",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

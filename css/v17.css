@@ -1,0 +1,42 @@
+/* ===== Shift+ v17：使いやすさの仕上げ ===== */
+::selection{background:rgba(59,111,224,.25)}
+.topbar{position:sticky;top:0;z-index:120}
+.btn,.tab,.nav-item,.bottom-nav-item,.text-button{min-height:44px}
+.text-button{display:inline-flex;align-items:center;padding:6px 8px}
+.icon-button{min-width:44px;min-height:44px}
+.calendar-cell{min-width:38px;min-height:34px;display:inline-grid;place-items:center}
+.table-wrap{scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.empty{padding:36px 20px;line-height:1.7}
+.quick-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.quick-action{border:1px solid var(--line);background:rgba(255,255,255,.88);border-radius:18px;
+  padding:16px 12px;text-align:left;box-shadow:var(--shadow-sm);color:var(--ink)}
+.quick-action span{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;
+  background:rgba(59,111,224,.12);color:var(--blue-dark);font-size:20px;margin-bottom:10px}
+.quick-action b{display:block;font-size:14px}
+.quick-action small{display:block;color:var(--muted);font-size:11px;margin-top:3px;line-height:1.5}
+.quick-action:active{transform:scale(.98)}
+.personal-day.today{outline:3px solid rgba(255,159,67,.75);outline-offset:-3px}
+.personal-day.today .personal-date{background:var(--accent);color:#fff;border-radius:999px;padding:1px 8px}
+.personal-day.weekend-sun .personal-date{color:#d13d5c}
+.personal-day.weekend-sat .personal-date{color:#2a55b8}
+.toast{max-width:min(92vw,480px);text-align:center;line-height:1.5}
+@media (max-width:760px){
+  .topbar{padding:0 14px}
+  .quick-actions{gap:9px}
+  .quick-action{padding:14px 10px;border-radius:16px}
+  .quick-action span{width:38px;height:38px}
+  .modal-backdrop{place-items:end center;padding:0}
+  .modal{width:100%;max-height:92dvh;border-radius:24px 24px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom))}
+  .modal-footer{bottom:calc(-18px - env(safe-area-inset-bottom))}
+  .toast{bottom:calc(92px + env(safe-area-inset-bottom));width:max-content}
+  .toolbar .btn,.shift-toolbar-actions .btn{flex:1}
+  .month-nav{flex:1;justify-content:space-between}
+  .day-arrow{min-width:44px;min-height:44px}
+}
+body.dark-mode .quick-action{background:#151e31;border-color:#26314a;color:#e8edf7}
+@media print{
+  .sidebar,.topbar,.bottom-nav,.heading-actions,.toolbar,.search-row,.app-footer,.quick-actions{display:none!important}
+  .page-content{padding:0;max-width:none}
+  body{background:#fff}
+  .panel,.content-card,.stat-card,.pay-card{box-shadow:none;break-inside:avoid}
+}
