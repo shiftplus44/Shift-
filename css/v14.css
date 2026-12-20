@@ -1,0 +1,20 @@
+/* ===== Shift+ v14 ===== */
+/* ロゴ：画像ファイルに依存しないインラインSVGロゴ */
+.logo{display:inline-flex;align-items:center;gap:9px;line-height:1}
+.logo-mark{width:34px;height:34px;flex-shrink:0;filter:drop-shadow(0 3px 6px rgba(57,120,232,.28))}
+.logo-word{font-size:23px;font-weight:800;letter-spacing:-.9px;color:#202633}
+.logo-word b{color:#ffab2e;font-weight:800;margin-left:1px}
+.sidebar .logo-mark{width:32px;height:32px}
+.auth-brand .logo-mark{width:42px;height:42px}
+.auth-brand .logo-word{font-size:28px}
+.topbar-logo .logo-mark{width:28px;height:28px}
+.topbar-logo .logo-word{font-size:20px}
+body.dark-mode .logo-word{color:#edf2fa}
+
+/* キーボード操作時のフォーカス表示 */
+:focus-visible{outline:3px solid rgba(52,116,228,.45);outline-offset:2px;border-radius:6px}
+
+/* 動きを減らす設定への配慮 */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
