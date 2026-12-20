@@ -1,6 +1,8 @@
 document.addEventListener("DOMContentLoaded",()=>{
  const $ = (selector) => document.querySelector(selector);
  const login=$("#loginForm"), signup=$("#signupForm");
+ const showLoading=()=>{const el=document.createElement("div");el.className="auth-loading";el.innerHTML=`<div class="auth-loading-inner">${window.logoHTML?logoHTML():"<b>Shift+</b>"}<div class="auth-loading-bar"><i></i></div><p>読み込んでいます…</p></div>`;document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add("show"));};
+ const goHome=()=>{showLoading();setTimeout(()=>{location.href="index.html";},900);};
  if(login)login.addEventListener("submit",e=>{
    e.preventDefault();
    const data=ShiftStore.load(),email=$("#email").value.trim(),pass=$("#password").value;
@@ -15,7 +17,7 @@ document.addEventListener("DOMContentLoaded",()=>{
    u.role=adminRole?"admin":"staff";
    ShiftStore.save(data);
    ShiftStore.setSession({email:u.email,name:linkedStaff?.name||u.name,role:adminRole?"admin":"staff"});
-   location.href="index.html";
+   goHome();
  });
  const inviteToken=new URLSearchParams(location.search).get("invite");
  if(signup&&inviteToken){
@@ -39,7 +41,7 @@ document.addEventListener("DOMContentLoaded",()=>{
      data.users.push(user);st.email=email;inv.usedAt=new Date().toISOString();
      ShiftStore.save(data);
      ShiftStore.setSession({email,name:st.name,role});
-     location.href="index.html";return;
+     goHome();return;
    }
    const user={name:$("#name").value.trim(),email,password:$("#password").value,role:"admin"};
    data.users.push(user);
@@ -48,6 +50,6 @@ document.addEventListener("DOMContentLoaded",()=>{
    data.staff.push({id:"s_"+Date.now().toString(36),name:user.name,role:"管理者",employment:"常勤",email,active:true});
    ShiftStore.save(data);
    ShiftStore.setSession({email,name:user.name,role:"admin"});
-   location.href="index.html";
+   goHome();
  });
 });

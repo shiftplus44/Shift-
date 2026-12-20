@@ -42,3 +42,14 @@ body.dark-mode .staff-card{background:#1a2033}
 .staff-card-actions{display:flex;gap:4px;margin-top:10px;padding-top:10px;border-top:1px solid oklch(0 0 0/.05)}
 .staff-card-actions .text-button{flex:1;padding:6px 2px;border-radius:8px}
 @media(hover:hover){.staff-card-actions .text-button:hover{background:var(--pale)}}
+.auth-loading{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:rgba(238,240,244,.92);backdrop-filter:blur(6px);opacity:0;transition:opacity 200ms ease-out}
+.auth-loading.show{opacity:1}
+.auth-loading-inner{display:grid;justify-items:center;gap:18px}
+.auth-loading .logo-mark{width:72px;height:72px;animation:logoPulse 900ms ease-in-out infinite alternate}
+.auth-loading .logo-word{font-size:34px}
+.auth-loading-bar{width:160px;height:5px;border-radius:999px;background:rgba(68,87,201,.16);overflow:hidden}
+.auth-loading-bar i{display:block;height:100%;width:40%;border-radius:999px;background:var(--blue);animation:loadingSlide 900ms ease-in-out infinite}
+.auth-loading p{margin:0;font-size:12px;color:var(--muted);font-weight:700}
+@keyframes logoPulse{from{transform:scale(1)}to{transform:scale(1.07)}}
+@keyframes loadingSlide{0%{transform:translateX(-110%)}100%{transform:translateX(270%)}}
+@media(prefers-reduced-motion:reduce){.auth-loading .logo-mark,.auth-loading-bar i{animation:none}}
