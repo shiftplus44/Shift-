@@ -285,7 +285,7 @@
    const first=new Date(yy,mm-1,1),offset=first.getDay(),cells=Math.ceil((offset+days)/7)*7;
    body=`<div class="toolbar person-picker"><label>職員<select id="personPicker">${active.map(st=>`<option value="${st.id}" ${st.id===selected?"selected":""}>${escapeHTML(st.name)}</option>`).join("")}</select></label></div>${(()=>{const st=active.find(x=>x.id===selected);return st&&isPartTime(st)&&(isAdmin()||st.id===currentStaff()?.id)?payCard(st,month):"";})()}<div class="personal-calendar"><div class="personal-weekdays">${["日","月","火","水","木","金","土"].map(x=>`<b>${x}</b>`).join("")}</div><div class="personal-days">${Array.from({length:cells},(_,i)=>{const day=i-offset+1;if(day<1||day>days)return `<div class="personal-day outside"></div>`;const d=`${month}-${String(day).padStart(2,"0")}`,sh=data.shifts.find(x=>x.staffId===selected&&x.date===d),t=sh&&type(sh.typeId);const dow=new Date(d+"T00:00:00").getDay();return `<button class="personal-day ${sh?"has-shift":""} ${d===dateISO(new Date())?"today":""} ${dow===0?"weekend-sun":dow===6?"weekend-sat":""}" data-action="edit-cell" data-staff="${selected}" data-date="${d}"><span class="personal-date">${day}</span>${sh?`<span class="personal-shift" style="background:${shiftColor(sh)}">${escapeHTML(shiftLabel(sh))}</span><small>${t?.start&&t?.end?`${t.start}〜${t.end}`:sh.isLeave?"休暇":""}</small>`:`<span class="personal-add">＋</span>`}</button>`}).join("")}</div></div>`;
   }
-  return heading("勤務表",isAdmin()?"勤務の登録・変更・確認を行います。":"勤務予定の確認ができます。",isAdmin()?`${button("＋ 勤務形態を登録","add-type","outline")} ${button("＋ 勤務を登録","add-shift")}`:"")+`<div class="tabs"><button class="tab ${shiftTab==="month"?"active":""}" data-tab="month">月間・全職員</button><button class="tab ${shiftTab==="day"?"active":""}" data-tab="day">日別・全職員</button><button class="tab ${shiftTab==="person"?"active":""}" data-tab="person">月間・個人</button></div><div class="toolbar">${shiftTab!=="day"?`<div class="month-nav"><button class="day-arrow" data-action="month-offset" data-offset="-1" aria-label="前月">◀</button><strong>${month.replace("-","年")}月</strong><button class="day-arrow" data-action="month-offset" data-offset="1" aria-label="翌月">▶</button></div>`:""}<span class="grow"></span><div class="shift-toolbar-actions">${isAdmin()?button("前月コピー","copy-month","outline"):""} ${button("CSV出力","export-csv","outline")}</div></div><div class="search-row">${searchBox()}<label class="dept-filter">表示<select id="deptFilter"><option value="">全体</option>${departments().map(d=>`<option value="${d.id}" ${deptFilter===d.id?"selected":""}>${escapeHTML(d.name)}</option>`).join("")}</select></label></div>${visibleStaff().length?"":'<div class="content-card empty">該当する職員がいません。</div>'}${body}`;
+  return heading("勤務表",isAdmin()?"勤務の登録・変更・確認を行います。":"勤務予定の確認ができます。",isAdmin()?`${button("＋ 勤務形態を登録","add-type","outline")} ${button("＋ 勤務を登録","add-shift")}`:"")+`<div class="tabs"><button class="tab ${shiftTab==="month"?"active":""}" data-tab="month">月間・全職員</button><button class="tab ${shiftTab==="day"?"active":""}" data-tab="day">日別・全職員</button><button class="tab ${shiftTab==="person"?"active":""}" data-tab="person">月間・個人</button></div><div class="toolbar">${shiftTab!=="day"?`<div class="month-nav"><button class="day-arrow" data-action="month-offset" data-offset="-1" aria-label="前月">◀</button><strong>${month.replace("-","年")}月</strong><button class="day-arrow" data-action="month-offset" data-offset="1" aria-label="翌月">▶</button></div>`:""}<span class="grow"></span><div class="shift-toolbar-actions">${isAdmin()?button("前月コピー","copy-month","outline")+" "+button("入力フォーマットDL","download-shift-template","outline")+" "+button("CSV一括入力","import-shifts-csv","outline")+'<input type="file" id="shiftCsvFile" accept=".csv,text/csv" hidden>':""} ${button("CSV出力","export-csv","outline")}</div></div><div class="search-row">${searchBox()}<label class="dept-filter">表示<select id="deptFilter"><option value="">全体</option>${departments().map(d=>`<option value="${d.id}" ${deptFilter===d.id?"selected":""}>${escapeHTML(d.name)}</option>`).join("")}</select></label></div>${visibleStaff().length?"":'<div class="content-card empty">該当する職員がいません。</div>'}${body}`;
  }
  function staffPage(){
   if(!isAdmin()){
@@ -536,6 +536,54 @@ function openAttendanceEdit(staffId,date){
   else if(title.includes("お知らせ"))data.messages.push({id:uid("m"),...v,date:dateISO(new Date())});
   logAudit(title||"保存");save();$("#modalBackdrop").remove();render();showToast("保存しました");}
 
+
+ function parseCSV(text){
+  const rows=[];let row=[],cell="",quoted=false;
+  const s=String(text).replace(/^\uFEFF/,"");
+  for(let i=0;i<s.length;i++){const c=s[i];
+   if(quoted){if(c==='"'){if(s[i+1]==='"'){cell+='"';i++;}else quoted=false;}else cell+=c;}
+   else if(c==='"')quoted=true;
+   else if(c===","){row.push(cell);cell="";}
+   else if(c==="\n"||c==="\r"){if(c==="\r"&&s[i+1]==="\n")i++;row.push(cell);cell="";if(row.some(x=>x.trim()!==""))rows.push(row);row=[];}
+   else cell+=c;
+  }
+  row.push(cell);if(row.some(x=>x.trim()!==""))rows.push(row);
+  return rows;
+ }
+ function importShiftsCSV(text){
+  if(!isAdmin()){showToast("CSV一括入力は管理者のみ可能です。");return;}
+  const rows=parseCSV(text);
+  if(rows.length<2){alert("CSVにデータ行がありません。フォーマットをダウンロードして入力してください。");return;}
+  const head=rows[0].map(h=>h.trim());
+  const col=name=>head.findIndex(h=>h.includes(name));
+  const ci={staff:col("職員"),date:col("日付"),type:col("勤務形態"),note:col("備考")};
+  if(ci.staff<0||ci.date<0||ci.type<0){alert("CSVの見出しが違います。「職員名・日付・勤務形態」の列が必要です。フォーマットをダウンロードしてください。");return;}
+  const entries=[],errors=[];
+  rows.slice(1).forEach((r,i)=>{
+   const line=i+2,name=(r[ci.staff]||"").trim(),date=(r[ci.date]||"").trim().replace(/\//g,"-"),label=(r[ci.type]||"").trim(),note=ci.note>=0?(r[ci.note]||"").trim():"";
+   if(!name&&!date&&!label)return;
+   if(!label)return; // 空欄は変更しない
+   const staff=data.staff.find(s=>s.active&&s.name===name);
+   if(!staff){errors.push(line+"行目：職員「"+name+"」が見つかりません");return;}
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||isNaN(new Date(date+"T00:00:00"))){errors.push(line+"行目：日付「"+date+"」の形式が違います（例：2026-12-01）");return;}
+   if(isLockedMonth(date)){errors.push(line+"行目："+date+" は締め済みの月です");return;}
+   if(label==="削除"){entries.push({staff,date,remove:true});return;}
+   const ty=data.types.find(x=>x.name===label),lt=data.leaveTypes.find(x=>x.name===label);
+   if(!ty&&!lt){errors.push(line+"行目：勤務形態「"+label+"」が見つかりません");return;}
+   entries.push({staff,date,type:ty,leave:lt,note});
+  });
+  if(!entries.length){alert("取り込める行がありませんでした。"+(errors.length?"\n\n"+errors.slice(0,10).join("\n"):""));return;}
+  const msg=entries.length+"件を取り込みます（同じ職員・同じ日の既存勤務は上書き、勤務形態が「削除」の行は削除、空欄は変更なし）。"+(errors.length?"\n\n取り込めない行 "+errors.length+"件：\n"+errors.slice(0,10).join("\n")+(errors.length>10?"\nほか"+(errors.length-10)+"件":""):"")+"\n\n続けますか？";
+  if(!confirm(msg))return;
+  entries.forEach(e=>{
+   const existing=data.shifts.find(x=>x.staffId===e.staff.id&&x.date===e.date);
+   if(e.remove){if(existing)data.shifts=data.shifts.filter(x=>x.id!==existing.id);return;}
+   const entry=e.leave?{id:existing?.id||uid("sh"),staffId:e.staff.id,date:e.date,typeId:"",leaveTypeId:e.leave.id,leaveName:e.leave.name,isLeave:true,note:e.note}
+                      :{id:existing?.id||uid("sh"),staffId:e.staff.id,date:e.date,typeId:e.type.id,note:e.note};
+   if(existing)Object.assign(existing,entry);else data.shifts.push(entry);
+  });
+  logAudit("勤務表CSV一括入力",entries.length+"件");save();render();showToast(entries.length+"件を取り込みました");
+ }
  function exportCSV(rows,headers,filename){const csv=[headers,...rows].map(r=>r.map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(",")).join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);showToast("CSVを出力しました");}
  document.addEventListener("click",e=>{const nav=e.target.closest("button[data-page],a[data-page]");if(nav){e.preventDefault();const next=nav.dataset.page;if(pageNames[next]){if(["staff","types","leaveAdmin","settings"].includes(next)&&!isAdmin()){showToast("この画面は管理者のみ利用できます。");return;}page=next;$("#sidebar").classList.remove("open");render();}return;}const tab=e.target.closest("[data-tab]");if(tab){shiftTab=tab.dataset.tab;render();return;}const b=e.target.closest("[data-action]");if(!b)return;const a=b.dataset.action,id=b.dataset.id;
  switch(a){
@@ -567,6 +615,8 @@ function openAttendanceEdit(staffId,date){
   else{render();break;}
   logAudit(k==="in"?"出勤打刻":"退勤打刻",me?.name||session.name||"");save();render();showToast(msg);break;}
  case"copy-month":{if(!isAdmin()){showToast("前月コピーは管理者のみ可能です。");break;}if(isLockedMonth(month)){showToast("この月は締め済みのためコピーできません。");break;}if(confirm("前月の勤務を現在の月にコピーしますか？（休暇はコピーされません）")){const [yy,mm]=month.split("-").map(Number),prev=new Date(yy,mm-2,1),pfx=`${prev.getFullYear()}-${String(prev.getMonth()+1).padStart(2,"0")}-`,lastDay=new Date(yy,mm,0).getDate();let copied=0;data.shifts.filter(s=>s.date.startsWith(pfx)&&!s.isLeave).forEach(s=>{const day=Number(s.date.slice(-2));if(day>lastDay)return;const d=`${month}-${String(day).padStart(2,"0")}`;if(!data.shifts.some(x=>x.staffId===s.staffId&&x.date===d)){data.shifts.push({...s,id:uid("sh"),date:d});copied++;}});save();render();showToast(copied?`前月分を${copied}件コピーしました`:"コピーできる勤務がありませんでした");}break;}
+ case"download-shift-template":{const [yy,mm]=month.split("-").map(Number),days=new Date(yy,mm,0).getDate();const rows=[];data.staff.filter(s=>s.active).forEach(st=>{for(let d=1;d<=days;d++){const date=`${month}-${String(d).padStart(2,"0")}`,sh=data.shifts.find(x=>x.staffId===st.id&&x.date===date);rows.push([st.name,date,sh?shiftLabel(sh):"",sh?.note||""]);}});exportCSV(rows,["職員名","日付","勤務形態","備考"],"shift_template_"+month+".csv");showToast("フォーマットをダウンロードしました。勤務形態の列に入力してCSV一括入力してください");break;}
+ case"import-shifts-csv":$("#shiftCsvFile")?.click();break;
  case"export-csv":exportCSV(data.shifts.filter(s=>s.date.startsWith(month)).map(s=>[s.date,staffName(s.staffId),shiftLabel(s)]),["日付","職員","勤務形態"],"shift_"+month+".csv");break;
  case"export-attendance":{let exportRows=data.attendance.filter(a=>a.date.startsWith(month));if(!isAdmin()){const me=currentStaff();exportRows=me?exportRows.filter(a=>a.staffId===me.id):[];}else if(personId){exportRows=exportRows.filter(a=>a.staffId===personId);}exportCSV(exportRows.map(a=>[a.date,staffName(a.staffId),a.clockIn,a.clockOut,a.breakMinutes]),["日付","職員","出勤","退勤","休憩分"],"attendance_"+month+".csv");break;}
  case"toggle-lock":{if(!isAdmin())break;data.org.lockedMonths=Array.isArray(data.org.lockedMonths)?data.org.lockedMonths:[];if(isLockedMonth(month)){data.org.lockedMonths=data.org.lockedMonths.filter(m=>m!==month);logAudit("月の締めを解除",month);showToast(month+"の締めを解除しました");}else{if(!confirm(month+"を締めますか？締めた月の勤務・勤怠は編集できなくなります。"))break;data.org.lockedMonths.push(month);logAudit("月を締めた",month);showToast(month+"を締めました");}save();render();break;}
@@ -576,7 +626,7 @@ function openAttendanceEdit(staffId,date){
  case"reset-demo":if(confirm("すべてのデモデータを初期状態に戻しますか？")){ShiftStore.reset();data=ShiftStore.load();render();showToast("初期状態に戻しました");}break;
  }
  });
- document.addEventListener("change",e=>{if(e.target.id==="backupFile"&&e.target.files?.[0]){const file=e.target.files[0];file.text().then(text=>{try{const v=JSON.parse(text);if(!Array.isArray(v.staff)||!Array.isArray(v.shifts)||!Array.isArray(v.users))throw new Error("invalid");if(!confirm("バックアップを読み込むと現在のデータを置き換えます。続けますか？"))return;data=v;logAudit("バックアップを読み込んだ");save();render();showToast("バックアップを読み込みました");}catch(_){showToast("バックアップファイルの形式が正しくありません。");}});}if(e.target.id==="themeSelect"){localStorage.setItem("shiftPlusTheme",e.target.value);document.body.classList.toggle("dark-mode",e.target.value==="dark");showToast(e.target.value==="dark"?"ダークモードに切り替えました":"ライトモードに切り替えました");}if(e.target.id==="monthPicker"){month=e.target.value;render();}if(e.target.id==="personPicker"){personId=e.target.value;render();}});
+ document.addEventListener("change",e=>{if(e.target.id==="shiftCsvFile"&&e.target.files?.[0]){e.target.files[0].text().then(importShiftsCSV);e.target.value="";}if(e.target.id==="backupFile"&&e.target.files?.[0]){const file=e.target.files[0];file.text().then(text=>{try{const v=JSON.parse(text);if(!Array.isArray(v.staff)||!Array.isArray(v.shifts)||!Array.isArray(v.users))throw new Error("invalid");if(!confirm("バックアップを読み込むと現在のデータを置き換えます。続けますか？"))return;data=v;logAudit("バックアップを読み込んだ");save();render();showToast("バックアップを読み込みました");}catch(_){showToast("バックアップファイルの形式が正しくありません。");}});}if(e.target.id==="themeSelect"){localStorage.setItem("shiftPlusTheme",e.target.value);document.body.classList.toggle("dark-mode",e.target.value==="dark");showToast(e.target.value==="dark"?"ダークモードに切り替えました":"ライトモードに切り替えました");}if(e.target.id==="monthPicker"){month=e.target.value;render();}if(e.target.id==="personPicker"){personId=e.target.value;render();}});
  document.addEventListener("change",e=>{if(e.target.id==="deptFilter"){deptFilter=e.target.value;render();}if(e.target.id==="requestType"){const v=e.target.value,req={leave:["startDate","endDate"],outing:["destination","oStartDate"],shift:["date"]};Object.keys(req).forEach(t=>{const box=$("#"+t+"RequestFields");if(box)box.hidden=t!==v;req[t].forEach(n=>{const i=$('#modalForm [name="'+n+'"]');if(i)i.required=(t===v);});});}});
  // 職員検索：入力のたびに絞り込み（日本語入力の変換中は確定後に反映）
  const applySearch=el=>{const pos=el.selectionStart;staffQ=el.value;render();const n=$("#staffSearch");if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(_){}}};
