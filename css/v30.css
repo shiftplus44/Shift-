@@ -53,3 +53,40 @@ body.dark-mode .staff-card{background:#1a2033}
 @keyframes logoPulse{from{transform:scale(1)}to{transform:scale(1.07)}}
 @keyframes loadingSlide{0%{transform:translateX(-110%)}100%{transform:translateX(270%)}}
 @media(prefers-reduced-motion:reduce){.auth-loading .logo-mark,.auth-loading-bar i{animation:none}}
+/* v35: コンパクト設計 */
+.dept-filter{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.dept-filter span{white-space:nowrap;font-size:12px;font-weight:700;color:var(--muted)}
+.search-row{display:flex;gap:10px;align-items:center;flex-wrap:nowrap}
+.search-row .search-box{flex:1;min-width:0}
+.request-bubble{padding:9px 11px;border-radius:12px}
+.request-bubble-top b{font-size:12px}
+.request-bubble-detail{margin-top:3px;font-size:11px}
+.request-bubble p{margin-top:4px;font-size:11px;line-height:1.5}
+.request-bubble .request-actions{gap:6px;margin-top:7px;padding-top:7px}
+.request-actions .text-button{padding:5px 10px;border-radius:8px;background:var(--pale)}
+.punch-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.punch-btn{min-height:60px;border-radius:18px;font-size:17px;font-weight:800;letter-spacing:.02em;border:1px solid transparent}
+.punch-btn.in{background:linear-gradient(180deg,#22936b,#1e8a63)}
+.punch-btn.out{background:linear-gradient(180deg,#d15a62,#c94f57)}
+.punch-btn:disabled{background:#eef1f5;color:#a3adbb;box-shadow:none}
+body.dark-mode .punch-btn:disabled{background:#232b3a;color:#66738a}
+.sidebar-overlay{z-index:295;touch-action:none}
+@media(max-width:700px){
+ .page-content{padding:16px 12px 84px}
+ .page-heading{margin-bottom:14px}
+ .page-heading h1{font-size:19px}
+ .page-heading p{font-size:11px}
+ .panel{padding:14px;margin-bottom:12px;border-radius:16px}
+ .panel-head{margin-bottom:10px}
+ .panel-head h2{font-size:14px}
+ .schedule-row{padding:10px 8px;margin:0 -8px}
+ .toolbar{gap:6px;margin-bottom:10px}
+ .btn{min-height:38px;padding:8px 12px;font-size:12px;border-radius:11px}
+ .tabs{margin-bottom:10px}
+ .tab{padding:8px 10px;font-size:12px}
+ .punch-card{padding:16px}
+ .punch-btn{min-height:58px;font-size:16px}
+ .staff-card-grid{grid-template-columns:1fr 1fr;gap:8px}
+ .staff-card{padding:11px}
+ .staff-card-actions .text-button{font-size:11px}
+}
