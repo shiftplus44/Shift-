@@ -1,0 +1,60 @@
+/* ===== Shift+ v16：色味の洗練 ===== */
+:root{
+  --blue:#3b6fe0;--blue-dark:#2a55b8;--ink:#1b2340;--muted:#707a94;--line:#e4e8f4;
+  --accent:#ff9f43;--teal:#17b8a6;--violet:#7c6cf0;
+  --grad:linear-gradient(135deg,#22c3d6 0%,#3b6fe0 52%,#7c6cf0 100%);
+}
+body{background:
+  radial-gradient(900px 460px at 88% -12%,rgba(34,195,214,.18),transparent 60%),
+  radial-gradient(820px 460px at -12% -4%,rgba(124,108,240,.15),transparent 60%),
+  radial-gradient(700px 380px at 55% 115%,rgba(255,159,67,.10),transparent 60%),
+  #f2f4fb}
+.logo-word b{color:var(--accent)}
+.sidebar .brand{padding-bottom:20px}
+.org-switch{background:linear-gradient(90deg,rgba(59,111,224,.08),rgba(34,195,214,.08));border-color:var(--line)}
+.org-dot{background:var(--teal);box-shadow:0 0 0 4px rgba(23,184,166,.16)}
+.nav-item{color:#5d6884}
+.nav-item:hover{background:rgba(59,111,224,.07);color:var(--ink)}
+.nav-item.active{background:var(--grad);color:#fff;box-shadow:0 8px 18px rgba(59,111,224,.32)}
+.avatar{background:var(--grad);color:#fff}
+.page-heading p{color:var(--muted)}
+.stat-card.tone-green::before{background:linear-gradient(90deg,#17b8a6,#3dd6a4)}
+.stat-card.tone-blue::before{background:linear-gradient(90deg,#22c3d6,#3b6fe0)}
+.stat-card.tone-orange::before{background:linear-gradient(90deg,#ff9f43,#ffc24b)}
+.stat-card.tone-red::before{background:linear-gradient(90deg,#f2607a,#ff8a5c)}
+.stat-icon{border-radius:12px}
+.tone-green .stat-icon{background:rgba(23,184,166,.14);color:#0e8f7f}
+.tone-blue .stat-icon{background:rgba(59,111,224,.13);color:#2a55b8}
+.tone-orange .stat-icon{background:rgba(255,159,67,.16);color:#c96f12}
+.tone-red .stat-icon{background:rgba(242,96,122,.14);color:#d13d5c}
+.pay-card{background:linear-gradient(130deg,#1d2f6e 0%,#3b6fe0 48%,#22c3d6 105%);
+  box-shadow:0 18px 40px rgba(42,85,184,.38)}
+.pay-amount{text-shadow:0 2px 14px rgba(0,0,0,.18)}
+.pay-badge{background:rgba(255,159,67,.92);border-color:transparent;color:#fff}
+.btn.secondary{background:#e9edf7;color:#39466a}
+.btn.outline{border-color:#cfd8ee;color:#39466a;background:rgba(255,255,255,.75)}
+.pill.green{background:rgba(23,184,166,.14);color:#0e8f7f}
+.pill.blue{background:rgba(59,111,224,.13);color:#2a55b8}
+.pill.orange{background:rgba(255,159,67,.18);color:#c96f12}
+.pill.red{background:rgba(242,96,122,.14);color:#d13d5c}
+th{background:#f6f8fd;color:#7a84a0}
+.calendar-table th:first-child,.calendar-table td:first-child{background:#fff}
+.personal-day{background:rgba(255,255,255,.85);border:1px solid var(--line)}
+.personal-day.has-shift{box-shadow:0 6px 16px rgba(31,58,120,.10)}
+.auth-body{background:
+  radial-gradient(760px 420px at 80% -10%,rgba(34,195,214,.25),transparent 60%),
+  radial-gradient(700px 420px at 10% 110%,rgba(124,108,240,.22),transparent 60%),#eef1fa}
+.auth-card{border-radius:24px;box-shadow:0 24px 55px rgba(31,58,120,.16)}
+.bottom-nav-item.active{color:var(--blue-dark)}
+.bottom-nav-item.active span{background:rgba(59,111,224,.13);border-radius:999px;padding:2px 14px}
+@media (max-width:760px){
+  .pay-grid{gap:9px}
+  .pay-grid>div{padding:11px}
+  .payroll-row{gap:6px 14px}
+  .payroll-row>b{min-width:0;width:100%}
+}
+body.dark-mode .calendar-table th:first-child,body.dark-mode .calendar-table td:first-child{background:#151e31}
+body.dark-mode th{background:#101828}
+body.dark-mode .personal-day{background:#151e31}
+body.dark-mode .btn.secondary{background:#22304f;color:#dbe4f7}
+body.dark-mode .btn.outline{background:rgba(21,30,49,.8);color:#dbe4f7;border-color:#2c3a57}
