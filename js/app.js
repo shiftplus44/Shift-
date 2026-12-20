@@ -196,14 +196,16 @@
  };
 
 
- const approvedOutingToday=staffId=>{const today=dateISO(new Date());return data.requests.find(r=>r.requestType==="outing"&&r.status==="承認"&&r.staffId===staffId&&(r.startDate||r.date)<=today&&today<=(r.endDate||r.startDate||r.date)&&!r.backAt);};
+ const outingDay=(r,date)=>{const p=(r.punches&&r.punches[date])||{};const legacy=date===(r.startDate||r.date)?{outAt:r.outAt||"",backAt:r.backAt||""}:{};return{outAt:p.outAt||legacy.outAt||"",backAt:p.backAt||legacy.backAt||""};};
+ const setOutingDay=(r,date,patch)=>{r.punches=r.punches||{};r.punches[date]={...outingDay(r,date),...patch};};
+ const approvedOutingToday=staffId=>{const today=dateISO(new Date());return data.requests.find(r=>r.requestType==="outing"&&r.status==="承認"&&r.staffId===staffId&&(r.startDate||r.date)<=today&&today<=(r.endDate||r.startDate||r.date)&&!outingDay(r,today).backAt);};
  function outingPunchCard(){
   const me=currentStaff();if(!me)return "";
   const r=approvedOutingToday(me.id);if(!r)return "";
-  const dest=escapeHTML(r.destination||"行き先未入力");
-  if(!r.outAt)return `<section class="panel outing-punch"><div class="panel-head"><div><h2>外出・出張</h2><p>${dest}${r.departTime?" ・ "+r.departTime+"出発予定":""}${r.directHome?" ・ 直帰":""}</p></div></div><div class="punch-buttons"><button type="button" class="punch-btn in" data-action="outing-out" data-id="${r.id}">外出する</button></div></section>`;
-  if(r.directHome)return `<section class="panel outing-punch"><div class="panel-head"><div><h2>外出中（直帰）</h2><p>${dest} ・ ${r.outAt}に出発。戻らずそのまま退勤する場合は、出退勤打刻の「退勤（直帰）」を押してください。</p></div></div><div class="punch-buttons"><button type="button" class="punch-btn out" data-action="punch" data-kind="out">退勤（直帰）</button></div></section>`;
-  return `<section class="panel outing-punch"><div class="panel-head"><div><h2>外出中</h2><p>${dest} ・ ${r.outAt}に出発${r.returnTime?" ・ "+r.returnTime+"帰着予定":""}</p></div></div><div class="punch-buttons"><button type="button" class="punch-btn in" data-action="outing-back" data-id="${r.id}">帰着する</button></div></section>`;
+  const dest=escapeHTML(r.destination||"行き先未入力"),dp=outingDay(r,dateISO(new Date()));
+  if(!dp.outAt)return `<section class="panel outing-punch"><div class="panel-head"><div><h2>外出・出張</h2><p>${dest}${r.departTime?" ・ "+r.departTime+"出発予定":""}${r.directHome?" ・ 直帰":""}</p></div></div><div class="punch-buttons"><button type="button" class="punch-btn in" data-action="outing-out" data-id="${r.id}">外出する</button></div></section>`;
+  if(r.directHome)return `<section class="panel outing-punch"><div class="panel-head"><div><h2>外出中（直帰）</h2><p>${dest} ・ ${dp.outAt}に出発。戻らずそのまま退勤する場合は、出退勤打刻の「退勤（直帰）」を押してください。</p></div></div><div class="punch-buttons"><button type="button" class="punch-btn out" data-action="punch" data-kind="out">退勤（直帰）</button></div></section>`;
+  return `<section class="panel outing-punch"><div class="panel-head"><div><h2>外出中</h2><p>${dest} ・ ${dp.outAt}に出発${r.returnTime?" ・ "+r.returnTime+"帰着予定":""}</p></div></div><div class="punch-buttons"><button type="button" class="punch-btn in" data-action="outing-back" data-id="${r.id}">帰着する</button></div></section>`;
  }
  const type=id=>data.types.find(t=>t.id===id);
  const typeName=id=>type(id)?.name||"未設定";
@@ -229,7 +231,7 @@
   const today=dateISO(new Date()),admin=isAdmin(),me=currentStaff(),now=new Date();
   const active=data.staff.filter(s=>s.active),isActive=id=>active.some(s=>s.id===id);
   const working=active.map(s=>({s,w:workState(s.id)})).filter(x=>x.w.key==="working");
-  const outing=data.requests.filter(r=>r.requestType==="outing"&&r.status==="承認"&&r.outAt&&!r.backAt&&isActive(r.staffId));
+  const outing=data.requests.filter(r=>r.requestType==="outing"&&r.status==="承認"&&outingDay(r,today).outAt&&!outingDay(r,today).backAt&&isActive(r.staffId));
   const outingToday=data.requests.filter(r=>r.requestType==="outing"&&r.status==="承認"&&isActive(r.staffId)&&(r.startDate||r.date)<=today&&today<=(r.endDate||r.startDate||r.date));
   const leaving=data.shifts.filter(sh=>sh.isLeave&&sh.date===today&&isActive(sh.staffId));
   const pending=data.requests.filter(r=>r.status==="申請中"&&(admin||r.staffId===me?.id)).sort((a,b)=>String(b.createdAt||b.date).localeCompare(String(a.createdAt||a.date)));
@@ -237,7 +239,7 @@
   const row=(name,sub,tag="")=>`<div class="schedule-row"><div class="staff-avatar">${escapeHTML(String(name).slice(0,1))}</div><div class="schedule-info"><b>${escapeHTML(name)}</b><small>${sub}</small></div>${tag}</div>`;
   const panel=(title,count,items,emptyText)=>`<section class="panel status-panel"><div class="panel-head"><div><h2>${title}</h2><p>${count}</p></div></div><div class="schedule-list">${items||`<div class="empty">${emptyText}</div>`}</div></section>`;
   const workingList=working.map(({s,w})=>row(s.name,`出勤 ${w.rec.clockIn}`,`<span class="pill green">勤務中</span>`)).join("");
-  const outingList=outingToday.map(r=>{const st=r.backAt?(r.directHome?"直帰済み":"帰着済み"):r.outAt?"外出中":"外出予定";const sub=escapeHTML(r.destination||"行き先未入力")+(r.outAt?" ・ "+r.outAt+"出発":"")+(r.backAt?" ・ "+r.backAt+(r.directHome?"直帰":"帰着"):"")+(r.directHome&&!r.backAt?" ・ 直帰予定":"");return row(staffName(r.staffId),sub,`<span class="pill ${r.outAt&&!r.backAt?"blue":"orange"}">${st}</span>`);}).join("");
+  const outingList=outingToday.map(r=>{const dp=outingDay(r,today);const st=dp.backAt?(r.directHome?"直帰済み":"帰着済み"):dp.outAt?"外出中":"外出予定";const sub=escapeHTML(r.destination||"行き先未入力")+(dp.outAt?" ・ "+dp.outAt+"出発":"")+(dp.backAt?" ・ "+dp.backAt+(r.directHome?"直帰":"帰着"):"")+(r.directHome&&!dp.backAt?" ・ 直帰予定":"");return row(staffName(r.staffId),sub,`<span class="pill ${dp.outAt&&!dp.backAt?"blue":"orange"}">${st}</span>`);}).join("");
   const leaveList=leaving.map(sh=>row(staffName(sh.staffId),escapeHTML(shiftLabel(sh)),`<span class="pill orange">休暇中</span>`)).join("");
   const pendingList=pending.slice(0,6).map(r=>`<article class="dashboard-request-row"><div class="dashboard-request-main"><b>${escapeHTML(staffName(r.staffId))}</b><small>${requestKind(r)} ・ ${reqDates(r)}</small><small>${escapeHTML(reqDetail(r))}${r.note?" ・ "+escapeHTML(r.note):""}</small></div><div class="dashboard-request-actions"><span class="pill orange">承認待ち</span>${canReview(r)?`<button class="text-button" data-action="request-status" data-id="${r.id}" data-status="承認">承認</button><button class="text-button danger-text" data-action="request-status" data-id="${r.id}" data-status="却下">却下</button>`:""}</div></article>`).join("");
   const forgot=admin?data.attendance.filter(a=>a.clockIn&&!a.clockOut&&a.date<today):[];
@@ -248,12 +250,11 @@
   const myPending=!admin&&pending.length?`<section class="panel task-panel"><div class="panel-head"><div><h2>自分の申請</h2><p>承認待ち</p></div></div>${taskRow("承認待ちの申請",pending.length,"requests")}</section>`:"";
   const noticePanel=notices.length?`<section class="panel notice-panel"><div class="panel-head"><div><h2>お知らせ</h2><p>事業所からの連絡</p></div><button class="text-button" data-page="messages">すべて見る →</button></div><div class="activity-list">${notices.map(m=>`<div class="activity"><span class="activity-dot"></span><div><b>${escapeHTML(m.title)}</b><small>${formatDate(m.date)} ・ ${escapeHTML(m.body.slice(0,60))}</small></div></div>`).join("")}</div></section>`:"";
   const eventPanel=todayEvents.length?`<section class="panel"><div class="panel-head"><div><h2>今日の予定</h2><p>事業所の共有予定 ・ ${todayEvents.length}件</p></div><button class="text-button" data-page="events">カレンダーを見る →</button></div>${todayEvents.map(e=>`<article class="event-row"><span class="event-bar" style="background:${escapeHTML(e.color||"#ff3b30")}"></span><div class="event-main"><b>${escapeHTML(e.title)}</b><small>${e.time?escapeHTML(e.time)+(e.endTime?"〜"+escapeHTML(e.endTime):""):"終日"}${e.note?" ・ "+escapeHTML(e.note):""}</small></div></article>`).join("")}</section>`:"";
-  const shiftPanel=`<section class="panel"><div class="panel-head"><div><h2>本日の勤務予定</h2><p>${formatDate(today,true)}</p></div><button class="text-button" data-page="shifts">勤務表を見る →</button></div><div class="schedule-list">${todayShifts.length?todayShifts.map(s=>{const ty=type(s.typeId);return row(staffName(s.staffId),`${ty?.start||"—"}〜${ty?.end||"—"}`,`<span class="shift-tag">${escapeHTML(ty?.name||"")}</span>`)}).join(""):`<div class="empty">本日の勤務登録はありません。</div>`}</div></section>`;
+  const shiftPanel=`<section class="panel"><div class="panel-head"><div><h2>本日の勤務</h2><p>${formatDate(today,true)} ・ 予定と出勤状況</p></div><button class="text-button" data-page="shifts">勤務表を見る →</button></div><div class="schedule-list">${todayShifts.length?todayShifts.map(s=>{const ty=type(s.typeId),w=workState(s.staffId);const st=w.key==="working"?["出勤中","green"]:w.rec?.clockOut?["退勤済み","orange"]:["予定","blue"];return row(staffName(s.staffId),`${escapeHTML(ty?.name||"")} ${ty?.start||"—"}〜${ty?.end||"—"}${w.rec?.clockIn?" ・ 出勤 "+w.rec.clockIn:""}${w.rec?.clockOut?" ・ 退勤 "+w.rec.clockOut:""}`,`<span class="pill ${st[1]}">${st[0]}</span>`)}).join(""):`<div class="empty">本日の勤務登録はありません。</div>`}</div></section>`;
   return heading("ダッシュボード","職員の現在の状況を確認できます。")+
   noticePanel+adminTasks+myPending+outingPunchCard()+eventPanel+
   panel("本日の外出・出張",outingToday.length+" 人",outingList,"本日の外出・出張はありません。")+
   shiftPanel+
-  panel("出勤中の職員",working.length+" 人",workingList,"出勤中の職員はいません。")+
   panel("休暇中の職員",leaving.length+" 人",leaveList,"本日休暇の職員はいません。")+
   (!admin&&isPartTime(me)?payCard(me,currentPayMonth()):"")+
   (admin?(()=>{const pts=active.filter(isPartTime);if(!pts.length)return "";const mp=currentPayMonth();const rows=pts.map(st=>{const pp=plannedPay(st,mp),aa=actualPay(st,mp);return `<div class="payroll-row"><b>${escapeHTML(st.name)}</b><span>時給 ${yen(hourlyWage(st))}</span><span>見込み <b>${yen(pp.total)}</b></span><span>実績 <b>${yen(aa.total)}</b></span><span>交通費 <b>${yen(aa.transport)}</b></span></div>`;}).join("");return `<section class="panel payroll-panel"><div class="panel-head"><div><h2>パート・アルバイト給与</h2><p>${payPeriod(mp).label} ・ ${payPeriod(mp).rangeLabel} ・ 交通費込み</p></div><button class="text-button" data-action="export-payroll">給与CSV出力</button></div>${rows}</section>`;})():"")+
@@ -328,7 +329,7 @@
   {
    const w=workState(punchId()),[label,tone]=STATE_LABEL[w.key],r=w.rec||{};
    const btn=(kind,text,cls,on)=>`<button type="button" class="punch-btn ${cls}" data-action="punch" data-kind="${kind}" ${on?"":"disabled"}>${text}</button>`;
-   mine=`<section class="punch-card"><div class="punch-top"><div><small>現在の勤務状態</small><div class="punch-state ${tone}"><i></i>${label}</div></div><div class="punch-clock"><b id="liveClock">${new Date().toTimeString().slice(0,8)}</b><small>${formatDate(today,true)}</small></div></div><div class="punch-times"><div><small>出勤</small><b>${r.clockIn||"—"}</b></div><div><small>休憩（規定）</small><b>${r.clockIn?Number(r.breakMinutes||0)+"分":"—"}</b></div><div><small>退勤</small><b>${r.clockOut||"—"}</b></div></div><div class="punch-buttons">${btn("in","出勤","in",w.key==="none")}${btn("out",(()=>{const o=me&&approvedOutingToday(me.id);return o&&o.directHome&&o.outAt?"退勤（直帰）":"退勤";})(),"out",w.key==="working")}</div></section>`;
+   mine=`<section class="punch-card"><div class="punch-top"><div><small>現在の勤務状態</small><div class="punch-state ${tone}"><i></i>${label}</div></div><div class="punch-clock"><b id="liveClock">${new Date().toTimeString().slice(0,8)}</b><small>${formatDate(today,true)}</small></div></div><div class="punch-times"><div><small>出勤</small><b>${r.clockIn||"—"}</b></div><div><small>休憩（規定）</small><b>${r.clockIn?Number(r.breakMinutes||0)+"分":"—"}</b></div><div><small>退勤</small><b>${r.clockOut||"—"}</b></div></div><div class="punch-buttons">${btn("in","出勤","in",w.key==="none")}${btn("out",(()=>{const o=me&&approvedOutingToday(me.id);return o&&o.directHome&&outingDay(o,dateISO(new Date())).outAt?"退勤（直帰）":"退勤";})(),"out",w.key==="working")}</div></section>`;
   }
   let all="";
   if(admin){
@@ -542,8 +543,8 @@ function openAttendanceEdit(staffId,date){
   if(st==="承認"&&r.requestType==="leave"){const start=r.startDate||r.date,end=r.endDate||r.date;const conflicts=data.shifts.filter(sh=>sh.staffId===r.staffId&&sh.date>=start&&sh.date<=end&&!sh.isLeave);if(conflicts.length&&!confirm("対象日に勤務が登録されています。承認すると既存の勤務を休暇表示に置き換えます。続けますか？"))break;applyLeaveRequest(r);}
   else if(st==="承認"&&r.requestType==="shift"){const day=r.date||r.startDate;const conflict=data.shifts.find(sh=>sh.staffId===r.staffId&&sh.date===day);if(conflict&&!confirm("この職員には対象日の勤務が登録されています。承認すると既存の勤務を希望勤務に置き換えます。続けますか？"))break;if(r.typeId){const entry={id:conflict?.id||uid("sh"),staffId:r.staffId,date:day,typeId:r.typeId,note:r.note||"",requestId:r.id};if(conflict)Object.assign(conflict,entry);else data.shifts.push(entry);}}
   r.status=st;r.reviewedAt=new Date().toISOString();r.reviewedBy=me?.id||"";save();render();showToast(st==="承認"?(r.requestType==="leave"?"休暇を承認し、勤務表に反映しました":r.requestType==="outing"?"外出・出張を承認しました":"承認しました"):"却下しました");break;}
- case"outing-out":{const r=data.requests.find(x=>x.id===id);if(r&&!r.outAt){r.outAt=new Date().toTimeString().slice(0,5);logAudit("外出打刻",staffName(r.staffId));save();render();showToast("外出を打刻しました");}break;}
- case"outing-back":{const r=data.requests.find(x=>x.id===id);if(r&&r.outAt&&!r.backAt){r.backAt=new Date().toTimeString().slice(0,5);logAudit("帰着打刻",staffName(r.staffId));save();render();showToast("帰着を打刻しました");}break;}
+ case"outing-out":{const r=data.requests.find(x=>x.id===id),today=dateISO(new Date());if(r&&!outingDay(r,today).outAt){setOutingDay(r,today,{outAt:new Date().toTimeString().slice(0,5)});logAudit("外出打刻",staffName(r.staffId));save();render();showToast("外出を打刻しました");}break;}
+ case"outing-back":{const r=data.requests.find(x=>x.id===id),today=dateISO(new Date()),dp=r&&outingDay(r,today);if(r&&dp.outAt&&!dp.backAt){setOutingDay(r,today,{backAt:new Date().toTimeString().slice(0,5)});logAudit("帰着打刻",staffName(r.staffId));save();render();showToast("帰着を打刻しました");}break;}
  case"add-leave-grant":openLeaveGrant();break;case"edit-leave-grant":openLeaveGrant(id);break;
  case"delete-leave-grant":{if(!isAdmin())break;if(confirm("この有給付与を削除しますか？")){data.leaveGrants=leaveGrants().filter(g=>g.id!==id);logAudit("有給付与を削除");save();$("#modalBackdrop")?.remove();render();showToast("付与を削除しました");}break;}
  case"add-event":openEvent();break;case"add-event-day":openEvent("",b.dataset.date);break;case"edit-event":openEvent(id);break;
@@ -554,7 +555,7 @@ function openAttendanceEdit(staffId,date){
  case"edit-attendance-record":openAttendanceEdit(b.dataset.staff,b.dataset.date);break;
   case"punch":{const pid=punchId(),me=currentStaff();const w=workState(pid),k=b.dataset.kind,now=new Date().toTimeString().slice(0,5),today=dateISO(new Date());let at=w.rec,msg="";
   if(k==="in"&&w.key==="none"){if(!at){at={id:uid("a"),staffId:pid,date:today,breakMinutes:0};data.attendance.push(at);}at.clockIn=now;at.clockOut="";if(!Number(at.breakMinutes))at.breakMinutes=plannedBreak(pid,today);msg="出勤を打刻しました"+(at.breakMinutes?"（休憩"+at.breakMinutes+"分を自動入力）":"");}
-  else if(k==="out"&&w.key==="working"){at.clockOut=now;if(!Number(at.breakMinutes))at.breakMinutes=plannedBreak(at.staffId,at.date);const o=me&&approvedOutingToday(me.id);if(o&&o.directHome&&o.outAt){o.backAt=now;msg="直帰として退勤を打刻しました";}else msg="退勤を打刻しました";}
+  else if(k==="out"&&w.key==="working"){at.clockOut=now;if(!Number(at.breakMinutes))at.breakMinutes=plannedBreak(at.staffId,at.date);const o=me&&approvedOutingToday(me.id);if(o&&o.directHome&&outingDay(o,today).outAt){setOutingDay(o,today,{backAt:now});msg="直帰として退勤を打刻しました";}else msg="退勤を打刻しました";}
   else{render();break;}
   logAudit(k==="in"?"出勤打刻":"退勤打刻",me?.name||session.name||"");save();render();showToast(msg);break;}
  case"copy-month":{if(!isAdmin()){showToast("前月コピーは管理者のみ可能です。");break;}if(isLockedMonth(month)){showToast("この月は締め済みのためコピーできません。");break;}if(confirm("前月の勤務を現在の月にコピーしますか？（休暇はコピーされません）")){const [yy,mm]=month.split("-").map(Number),prev=new Date(yy,mm-2,1),pfx=`${prev.getFullYear()}-${String(prev.getMonth()+1).padStart(2,"0")}-`,lastDay=new Date(yy,mm,0).getDate();let copied=0;data.shifts.filter(s=>s.date.startsWith(pfx)&&!s.isLeave).forEach(s=>{const day=Number(s.date.slice(-2));if(day>lastDay)return;const d=`${month}-${String(day).padStart(2,"0")}`;if(!data.shifts.some(x=>x.staffId===s.staffId&&x.date===d)){data.shifts.push({...s,id:uid("sh"),date:d});copied++;}});save();render();showToast(copied?`前月分を${copied}件コピーしました`:"コピーできる勤務がありませんでした");}break;}
