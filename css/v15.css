@@ -1,0 +1,80 @@
+/* ===== Shift+ v15：モダンUI＋給与カード ===== */
+:root{
+  --blue:#2f6fed;--blue-dark:#1f56c4;--ink:#17203a;--muted:#6b7690;--line:#e6eaf3;
+  --bg:#f3f5fb;--radius:18px;
+  --grad:linear-gradient(135deg,#37b6f2 0%,#2f6fed 55%,#6a5cf0 100%);
+  --shadow:0 10px 30px rgba(31,58,120,.10);
+  --shadow-sm:0 4px 16px rgba(31,58,120,.08);
+}
+body{background:
+  radial-gradient(900px 420px at 85% -10%,rgba(55,182,242,.16),transparent 60%),
+  radial-gradient(800px 420px at -10% 0%,rgba(106,92,240,.12),transparent 60%),
+  var(--bg)}
+.sidebar{background:rgba(255,255,255,.82);backdrop-filter:blur(14px);border-right:1px solid var(--line)}
+.topbar{background:rgba(255,255,255,.78);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.page-heading h1{font-size:27px;letter-spacing:-.8px}
+.panel,.content-card,.stat-card,.form-card,.punch-card,.timeline-card{
+  border:1px solid rgba(230,234,243,.9);border-radius:var(--radius);box-shadow:var(--shadow-sm)}
+.stat-card{position:relative;overflow:hidden}
+.stat-card::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--grad);opacity:.85}
+.stat-value{font-size:30px}
+.btn{border-radius:12px;padding:11px 18px;box-shadow:0 2px 8px rgba(31,58,120,.10)}
+.btn.primary{background:var(--grad)}
+.btn.primary:hover{filter:brightness(1.06)}
+.nav-item{border-radius:12px;padding:12px}
+.nav-item.active{background:linear-gradient(90deg,rgba(47,111,237,.14),rgba(55,182,242,.10));color:var(--blue-dark)}
+input,select,textarea{border-radius:12px;padding:12px 14px;background:#fbfcfe}
+.tabs{gap:8px;border-bottom:0}
+.tab{border:1px solid var(--line);border-radius:999px;padding:9px 16px;background:#fff}
+.tab.active{background:var(--grad);color:#fff;border-color:transparent}
+.calendar-cell{border-radius:9px;padding:7px 4px}
+.personal-day{border-radius:14px}
+.modal{border-radius:22px;box-shadow:var(--shadow)}
+.pill{font-weight:800}
+
+/* 給与カード */
+.pay-card{position:relative;overflow:hidden;border-radius:22px;padding:22px;margin-bottom:20px;color:#fff;
+  background:linear-gradient(135deg,#173a7d 0%,#2f6fed 52%,#37b6f2 115%);box-shadow:0 16px 36px rgba(31,86,196,.35)}
+.pay-card::after{content:"";position:absolute;width:280px;height:280px;border-radius:50%;
+  background:rgba(255,255,255,.14);right:-90px;top:-130px}
+.pay-card-head{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.pay-card-head small{display:block;font-size:12px;opacity:.85;font-weight:700;letter-spacing:.4px}
+.pay-amount{display:block;font-size:40px;font-weight:800;letter-spacing:-1px;margin-top:4px}
+.pay-badge{flex-shrink:0;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);
+  padding:7px 12px;border-radius:999px;font-size:12px;font-weight:800}
+.pay-grid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}
+.pay-grid>div{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.20);border-radius:14px;padding:12px}
+.pay-grid small{display:block;font-size:11px;opacity:.85;margin-bottom:5px}
+.pay-grid b{font-size:15px}
+.pay-note{position:relative;z-index:1;font-size:11px;line-height:1.6;opacity:.85;margin:14px 0 0}
+.payroll-panel{margin-bottom:20px}
+.payroll-row{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:13px 2px;border-bottom:1px solid #eef1f7;font-size:13px}
+.payroll-row:last-child{border-bottom:0}
+.payroll-row>b{min-width:110px}
+.payroll-row span{color:var(--muted)}
+.payroll-row span b{color:var(--ink)}
+
+/* スマホ最適化 */
+@media (max-width:760px){
+  .page-content{padding:20px 14px 96px}
+  .page-heading h1{font-size:23px}
+  .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .stat-card{padding:15px}
+  .stat-value{font-size:24px}
+  .pay-card{padding:18px;border-radius:20px}
+  .pay-amount{font-size:34px}
+  .pay-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .heading-actions{width:100%}
+  .heading-actions .btn{flex:1}
+  .bottom-nav{background:rgba(255,255,255,.88)!important;backdrop-filter:blur(16px);
+    border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(31,58,120,.10)}
+  .records-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+}
+body.dark-mode{--bg:#0d1322;--line:#26314a;--muted:#93a0ba}
+body.dark-mode .sidebar,body.dark-mode .topbar{background:rgba(17,24,40,.86)}
+body.dark-mode .panel,body.dark-mode .content-card,body.dark-mode .stat-card,
+body.dark-mode .form-card,body.dark-mode .punch-card{background:#151e31;border-color:#26314a}
+body.dark-mode .tab{background:#151e31;border-color:#26314a}
+body.dark-mode input,body.dark-mode select,body.dark-mode textarea{background:#101828;color:#e8edf7;border-color:#2c3a57}
+body.dark-mode .payroll-row{border-color:#26314a}
+body.dark-mode .payroll-row span b{color:#e8edf7}
