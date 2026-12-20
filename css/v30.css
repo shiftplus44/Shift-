@@ -90,3 +90,19 @@ body.dark-mode .punch-btn:disabled{background:#232b3a;color:#66738a}
  .staff-card{padding:11px}
  .staff-card-actions .text-button{font-size:11px}
 }
+/* v36: impeccable polish */
+:root{--muted:#526179}
+::selection{background:rgba(68,87,201,.22)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:6px}
+input,select,textarea{caret-color:var(--blue)}
+.notice-panel::before{display:none}
+.notice-panel{background:#fdf6ec}
+body.dark-mode .notice-panel{background:#2a2417}
+.panel,.stat-card,.content-card,.form-card{border-radius:16px}
+.empty{padding:22px 16px;text-align:center;color:var(--muted);font-size:12px;line-height:1.7}
+.page-heading h1{letter-spacing:-.02em;text-wrap:balance}
+.panel-head h2{letter-spacing:-.01em}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#c3cad6;border-radius:999px;border:2px solid transparent;background-clip:content-box}
+body.dark-mode ::-webkit-scrollbar-thumb{background:#3a465c;border:2px solid transparent;background-clip:content-box}
+@media(max-width:700px){.panel,.content-card{border-radius:14px}}
