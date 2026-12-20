@@ -20,8 +20,9 @@ document.addEventListener("DOMContentLoaded",()=>{
    goHome();
  });
  const inviteToken=new URLSearchParams(location.search).get("invite");
+ const inviteValid=i=>{if(!i||i.usedAt||i.revokedAt)return false;const exp=i.expiresAt?new Date(i.expiresAt):(i.createdAt?new Date(new Date(i.createdAt).getTime()+7*24*60*60*1000):null);return !!exp&&exp>new Date();};
  if(signup&&inviteToken){
-   const data=ShiftStore.load(),inv=(data.invites||[]).find(i=>i.token===inviteToken&&!i.usedAt&&!i.revokedAt&&(!i.expiresAt||new Date(i.expiresAt)>new Date())),st=inv&&(data.staff||[]).find(s=>s.id===inv.staffId);
+   const data=ShiftStore.load(),inv=(data.invites||[]).find(i=>i.token===inviteToken&&inviteValid(i)),st=inv&&(data.staff||[]).find(s=>s.id===inv.staffId);
    const orgInput=$("#org");if(orgInput){orgInput.required=false;orgInput.closest("label").style.display="none";}
    if(st){$("#name").value=st.name;if(st.email)$("#email").value=st.email;const h=document.querySelector("h1,h2");if(h)h.textContent=st.name+" さんの登録";$("#authMessage").textContent="招待URLからの登録です。メールアドレスとパスワードを設定してください。";}
    else $("#authMessage").textContent="この招待URLは無効か、期限切れか、すでに使用されています。管理者に再発行を依頼してください。";
@@ -34,7 +35,7 @@ document.addEventListener("DOMContentLoaded",()=>{
      return;
    }
    if(inviteToken){
-     const inv=(data.invites||[]).find(i=>i.token===inviteToken&&!i.usedAt&&!i.revokedAt&&(!i.expiresAt||new Date(i.expiresAt)>new Date())),st=inv&&(data.staff||[]).find(s=>s.id===inv.staffId);
+     const inv=(data.invites||[]).find(i=>i.token===inviteToken&&inviteValid(i)),st=inv&&(data.staff||[]).find(s=>s.id===inv.staffId);
      if(!st){$("#authMessage").textContent="この招待URLは無効か、期限切れか、すでに使用されています。";return;}
      const role=["admin","administrator","管理者"].includes(String(st.role||"").trim().toLowerCase())?"admin":"staff";
      const user={name:st.name,email,password:$("#password").value,role,staffId:st.id};
