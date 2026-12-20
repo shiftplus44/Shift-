@@ -106,3 +106,6 @@ body.dark-mode .notice-panel{background:#2a2417}
 ::-webkit-scrollbar-thumb{background:#c3cad6;border-radius:999px;border:2px solid transparent;background-clip:content-box}
 body.dark-mode ::-webkit-scrollbar-thumb{background:#3a465c;border:2px solid transparent;background-clip:content-box}
 @media(max-width:700px){.panel,.content-card{border-radius:14px}}
+.search-row{flex-wrap:wrap}
+.dept-filter{flex:1 1 100%;order:2}
+.dept-filter select{flex:1;min-width:0}
