@@ -613,7 +613,7 @@ function openAttendanceEdit(staffId,date){
    else alert("会社から約"+Math.round(dist)+"m離れているため打刻できません（許可範囲："+radius+"m以内）。直行・直帰の場合は外出・出張申請を承認してもらってください。");
   },()=>alert("位置情報を取得できませんでした。ブラウザの位置情報の許可を確認してください。"),{enableHighAccuracy:true,timeout:10000});
  }
- document.addEventListener("click",e=>{const nav=e.target.closest("button[data-page],a[data-page]");if(nav){e.preventDefault();const next=nav.dataset.page;if(pageNames[next]){if(["staff","types","leaveAdmin","settings"].includes(next)&&!isAdmin()){showToast("この画面は管理者のみ利用できます。");return;}page=next;$("#sidebar").classList.remove("open");render();}return;}const tab=e.target.closest("[data-tab]");if(tab){shiftTab=tab.dataset.tab;render();return;}const b=e.target.closest("[data-action]");if(!b)return;const a=b.dataset.action,id=b.dataset.id;
+ document.addEventListener("click",e=>{const nav=e.target.closest("button[data-page],a[data-page]");if(nav){e.preventDefault();const next=nav.dataset.page;if(pageNames[next]){if(["staff","types","leaveAdmin","settings"].includes(next)&&!isAdmin()){showToast("この画面は管理者のみ利用できます。");return;}page=next;$("#sidebar").classList.remove("open");const ov=$("#sidebarOverlay");if(ov)ov.hidden=true;render();}return;}const tab=e.target.closest("[data-tab]");if(tab){shiftTab=tab.dataset.tab;render();return;}const b=e.target.closest("[data-action]");if(!b)return;const a=b.dataset.action,id=b.dataset.id;
  switch(a){
  case"retry-render":render();break;
  case"month-offset":{const [y,m]=month.split("-").map(Number),d=new Date(y,m-1+Number(b.dataset.offset||0),1);month=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;render();break;}
@@ -661,7 +661,10 @@ function openAttendanceEdit(staffId,date){
  document.addEventListener("compositionend",e=>{if(e.target.id==="staffSearch")applySearch(e.target);});
  window.setInterval(()=>{const c=$("#liveClock");if(c)c.textContent=new Date().toTimeString().slice(0,8);},1000);
  document.addEventListener("submit",e=>{if(e.target.id==="settingsForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());data.org={...data.org,...v,geo:{...(data.org.geo||{}),enabled:!!v.geoEnabled,radius:Number(v.geoRadius||200)},hourlyWage:Number(v.hourlyWage||0),lateNightPremiumRate:Number(v.lateNightPremiumRate??25),transportPerDay:Number(v.transportPerDay||0),overtimePremiumRate:Number(v.overtimePremiumRate??25),annualIncomeLimit:Number(v.annualIncomeLimit||1030000),minStaffPerDay:Number(v.minStaffPerDay||0)};logAudit("会社設定を変更");save();render();showToast("事業所設定を保存しました");}});
- $("#menuToggle").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
+ const setSidebar=open=>{$("#sidebar").classList.toggle("open",open);const ov=$("#sidebarOverlay");if(ov)ov.hidden=!open;};
+ $("#menuToggle").addEventListener("click",e=>{e.stopPropagation();setSidebar(!$("#sidebar").classList.contains("open"));});
+ $("#sidebarOverlay")?.addEventListener("click",()=>setSidebar(false));
+ document.addEventListener("click",e=>{if($("#sidebar").classList.contains("open")&&!e.target.closest("#sidebar")&&!e.target.closest("#menuToggle")){e.preventDefault();e.stopPropagation();setSidebar(false);}},true);
  const doLogout=()=>{if(confirm("ログアウトしますか？")){ShiftStore.clearSession();location.href="login.html";}};
  [$("#logoutBtn"),$("#logoutTopBtn")].filter(Boolean).forEach(el=>el.addEventListener("click",doLogout));
  render();

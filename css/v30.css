@@ -23,3 +23,5 @@ body{background:var(--bg)}
 body.dark-mode{--ink:#e2e8f0;--muted:#94a3b8;--line:#2b3548;--bg:#11161f;--pale:#232a45}
 body.dark-mode .outing-punch{background:#1a2033;border-color:#2b3560}
 body.dark-mode .org-switch{background:#1a2033}
+.sidebar-overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:290}
+@media(min-width:701px){.sidebar-overlay{display:none}}
