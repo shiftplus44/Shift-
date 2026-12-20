@@ -25,3 +25,8 @@ body.dark-mode .outing-punch{background:#1a2033;border-color:#2b3560}
 body.dark-mode .org-switch{background:#1a2033}
 .sidebar-overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:290}
 @media(min-width:701px){.sidebar-overlay{display:none}}
+:root{--accent:#d98a2b;--teal:#2f9e77;--violet:#4457c9}
+.auth-body{background:radial-gradient(760px 420px at 80% -10%,rgba(68,87,201,.14),transparent 60%),radial-gradient(700px 420px at 10% 110%,rgba(100,116,139,.12),transparent 60%),#eef0f4}
+.auth-card{box-shadow:0 24px 55px rgba(30,41,59,.14)}
+.org-dot{background:#2f9e77;box-shadow:0 0 0 4px rgba(47,158,119,.15)}
+.bottom-nav-item.active span{background:var(--pale)}
