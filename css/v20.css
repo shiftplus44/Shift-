@@ -1,0 +1,47 @@
+/* ===== Shift+ v20：Appleカレンダー風表示＋共有予定 ===== */
+.apple-calendar{background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:22px;
+  box-shadow:var(--shadow-sm);padding:14px 10px 10px}
+.apple-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;
+  font-size:11px;color:#8a93a8;padding:2px 0 10px}
+.apple-weekdays .sun{color:#ff3b30}.apple-weekdays .sat{color:#2a55b8}
+.apple-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.apple-day{border:0;background:transparent;border-top:1px solid #eef1f7;min-height:92px;
+  padding:7px 5px 6px;text-align:left;display:flex;flex-direction:column;gap:3px;align-items:stretch;
+  font:inherit;color:var(--ink);cursor:pointer;border-radius:0}
+.apple-day.outside{cursor:default;background:transparent}
+.apple-date{align-self:center;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;
+  font-size:15px;font-weight:600}
+.apple-day.sun .apple-date{color:#ff3b30}
+.apple-day.sat .apple-date{color:#2a55b8}
+.apple-day.today .apple-date{background:#ff3b30;color:#fff;font-weight:800}
+.apple-shift{display:block;color:#fff;font-size:10px;font-weight:700;border-radius:6px;
+  padding:2px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.apple-event{display:flex;align-items:center;gap:4px;font-size:10px;color:#39466a;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.apple-event i{flex-shrink:0;width:6px;height:6px;border-radius:50%}
+.apple-more{font-size:10px;color:var(--muted)}
+.event-row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid #eef1f7}
+.event-row:last-child{border-bottom:0}
+.event-bar{flex-shrink:0;width:5px;align-self:stretch;border-radius:99px;min-height:36px}
+.event-main{flex:1;min-width:0;display:grid;gap:3px}
+.event-main b{font-size:14px}
+.event-main small{color:var(--muted);font-size:12px;line-height:1.5}
+/* 個人勤務表もApple風に */
+.personal-calendar{background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:22px;
+  box-shadow:var(--shadow-sm);padding:14px 10px 10px}
+.personal-day{background:transparent;border:0;border-top:1px solid #eef1f7;border-radius:0;box-shadow:none}
+.personal-day.has-shift{box-shadow:none}
+.personal-date{font-size:15px}
+.personal-day.today{outline:0}
+.personal-day.today .personal-date{background:#ff3b30;color:#fff}
+.personal-shift{border-radius:6px}
+@media (max-width:760px){
+  .apple-day{min-height:74px;padding:6px 3px 5px}
+  .apple-date{width:27px;height:27px;font-size:14px}
+  .apple-event{font-size:9px}
+  .apple-calendar,.personal-calendar{padding:12px 4px 8px;border-radius:18px}
+}
+body.dark-mode .apple-calendar,body.dark-mode .personal-calendar{background:#151e31;border-color:#26314a}
+body.dark-mode .apple-day,body.dark-mode .personal-day{border-top-color:#26314a;color:#e8edf7}
+body.dark-mode .apple-event{color:#c6d0e6}
+body.dark-mode .event-row{border-color:#26314a}
