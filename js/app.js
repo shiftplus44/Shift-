@@ -68,24 +68,16 @@
   const email=String(session.email||"").trim().toLowerCase();
   return (data.staff||[]).find(s=>s.email&&s.email.trim().toLowerCase()===email)
     ||(data.staff||[]).find(s=>s.name===session.name)
-    ||(isAdmin()?ensureAdminStaff():null)||null;
+    ||null;
  };
- const ensureAdminStaff=()=>{
-   const email=String(session.email||"").trim().toLowerCase();
-   let st=(data.staff||[]).find(s=>s.email&&s.email.trim().toLowerCase()===email);
-   if(!st){
-     st={id:uid("s"),name:session.name||"管理者",role:"管理者",employment:"常勤",email:session.email||"",active:true};
-     data.staff.push(st);save();
-   }
-   return st;
- };
+ const punchId=()=>currentStaff()?.id||("account:"+String(session.email||session.name||"admin").toLowerCase());
  const logAudit=(action,detail="")=>{
    data.auditLog=Array.isArray(data.auditLog)?data.auditLog:[];
    data.auditLog.unshift({at:new Date().toISOString(),by:session.name||session.email||"",action,detail});
    data.auditLog=data.auditLog.slice(0,200);
  };
  const isLockedMonth=m=>Array.isArray(data.org?.lockedMonths)&&data.org.lockedMonths.includes(String(m).slice(0,7));
- const staffName=id=>data.staff.find(s=>s.id===id)?.name||"削除済み職員";
+ const staffName=id=>data.staff.find(s=>s.id===id)?.name||(String(id).startsWith("account:")?(session.name||"管理者"):"削除済み職員");
  let staffQ="";
  const kana=s=>String(s||"").normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/[\s　]+/g,"");
  const matchStaff=st=>{if(!staffQ.trim())return true;const q=kana(staffQ);return kana(st.name).includes(q)||kana(st.kana).includes(q)||kana(st.email).includes(q);};
@@ -247,6 +239,7 @@
   ${`<div class="quick-actions"><button class="quick-action" data-page="attendance"><span>◴</span><b>出退勤打刻</b><small>出勤・退勤を記録</small></button><button class="quick-action" data-page="shifts"><span>▦</span><b>勤務表</b><small>今月の予定を確認</small></button><button class="quick-action" data-page="requests"><span>☷</span><b>${admin?"申請・承認":"申請する"}</b><small>${admin?"承認待ちを確認":"休暇・勤務希望"}</small></button></div>`}
   ${!admin&&isPartTime(me)?payCard(me,currentPayMonth()):""}
   ${admin?(()=>{const pts=active.filter(isPartTime);if(!pts.length)return "";const mp=currentPayMonth();const rows=pts.map(st=>{const p=plannedPay(st,mp),a=actualPay(st,mp);return `<div class="payroll-row"><b>${escapeHTML(st.name)}</b><span>時給 ${yen(hourlyWage(st))}</span><span>見込み <b>${yen(p.total)}</b></span><span>実績 <b>${yen(a.total)}</b></span><span>交通費 <b>${yen(a.transport)}</b></span></div>`;}).join("");return `<section class="panel payroll-panel"><div class="panel-head"><div><h2>パート・アルバイト給与</h2><p>${payPeriod(mp).label} ・ ${payPeriod(mp).rangeLabel} ・ 交通費込み</p></div><button class="text-button" data-action="export-payroll">給与CSV出力</button></div>${rows}</section>`;})():""}
+  ${leaveBalanceCard(currentStaff())}
   ${(()=>{const evs=sharedEvents().filter(e=>e.date===today).sort((a,b)=>String(a.time||"").localeCompare(String(b.time||"")));return evs.length?`<section class="panel" style="margin-bottom:20px"><div class="panel-head"><div><h2>今日の予定</h2><p>事業所の共有予定 ・ ${evs.length}件</p></div><button class="text-button" data-page="events">カレンダーを見る →</button></div>${evs.map(e=>`<article class="event-row"><span class="event-bar" style="background:${escapeHTML(e.color||"#ff3b30")}"></span><div class="event-main"><b>${escapeHTML(e.title)}</b><small>${e.time?escapeHTML(e.time)+(e.endTime?"〜"+escapeHTML(e.endTime):""):"終日"}${e.note?" ・ "+escapeHTML(e.note):""}</small></div></article>`).join("")}</section>`:"";})()}
   ${admin?(()=>{const forgot=data.attendance.filter(a=>a.clockIn&&!a.clockOut&&a.date<today);return forgot.length?`<section class="panel check-panel"><div class="panel-head"><div><h2>退勤打刻忘れの可能性</h2><p>${forgot.length}件</p></div></div><ul class="check-list">${forgot.map(a=>`<li>${escapeHTML(staffName(a.staffId))}さん：${formatDate(a.date,true)} ${a.clockIn}に出勤し、退勤が記録されていません</li>`).join("")}</ul></section>`:"";})():""}
   <div class="status-grid">
@@ -324,11 +317,11 @@
  function attendancePage(){
   const admin=isAdmin(),me=currentStaff(),today=dateISO(new Date());
   let mine;
-  if(me){
-   const w=workState(me.id),[label,tone]=STATE_LABEL[w.key],r=w.rec||{};
+  {
+   const w=workState(punchId()),[label,tone]=STATE_LABEL[w.key],r=w.rec||{};
    const btn=(kind,text,cls,on)=>`<button type="button" class="punch-btn ${cls}" data-action="punch" data-kind="${kind}" ${on?"":"disabled"}>${text}</button>`;
    mine=`<section class="punch-card"><div class="punch-top"><div><small>現在の勤務状態</small><div class="punch-state ${tone}"><i></i>${label}</div></div><div class="punch-clock"><b id="liveClock">${new Date().toTimeString().slice(0,8)}</b><small>${formatDate(today,true)}</small></div></div><div class="punch-times"><div><small>出勤</small><b>${r.clockIn||"—"}</b></div><div><small>休憩（規定）</small><b>${r.clockIn?Number(r.breakMinutes||0)+"分":"—"}</b></div><div><small>退勤</small><b>${r.clockOut||"—"}</b></div></div><div class="punch-buttons">${btn("in","出勤","in",w.key==="none")}${btn("out","退勤","out",w.key==="working")}</div></section>`;
-  }else mine=`<div class="content-card empty">ログイン中のアカウントに対応する職員情報が見つかりません。管理者に職員メールアドレスの登録を依頼してください。</div>`;
+  }
   let all="";
   if(admin){
    const everyone=data.staff.filter(s=>s.active).map(s=>({s,w:workState(s.id)}));
@@ -366,12 +359,48 @@
   const legend=`<div class="records-legend"><span><i class="legend-black"></i>通常</span><span><i class="legend-red"></i>職員が編集</span><span><i class="legend-green"></i>管理者が編集</span><span class="muted">実績の数字や「編集」をタップして修正</span></div>`;
   return heading("勤怠実績",admin?"職員を選択して、勤務予定（上段）と出退勤の実績（下段）を確認・編集できます。":"勤務予定（上段）と出退勤の実績（下段）を確認・編集できます。",(admin?button(isLockedMonth(month)?"締めを解除":"この月を締める","toggle-lock","outline")+" ":"")+button("CSV出力","export-attendance","outline"))+`<div class="records-toolbar">${monthNav}</div>${picker}<div class="records-summary"><div><small>対象職員</small><b>${escapeHTML(staff?.name||"—")}</b></div><div><small>実績のある日</small><b>${worked}日</b></div><div><small>月間実働時間</small><b>${Math.floor(total/60)}時間${total%60}分</b></div>${staff&&isPartTime(staff)?`<div><small>見込み収入（交通費込み）</small><b>${yen(plannedPay(staff,month).total)}</b></div><div><small>実績合計（交通費込み）</small><b>${yen(actualPay(staff,month).total)}</b></div><div><small>集計期間</small><b>${payPeriod(month).rangeLabel}</b></div>`:""}</div>${legend}<div class="content-card rec-card"><table class="rec-table"><colgroup><col style="width:10%"><col style="width:8%"><col style="width:11%"><col style="width:20%"><col style="width:20%"><col style="width:14%"><col style="width:17%"></colgroup><thead><tr><th>日</th><th>曜</th><th></th><th>開始</th><th>終了</th><th>休憩</th><th>操作</th></tr></thead><tbody>${selected?rows:'<tr><td colspan="7" class="empty">表示できる職員がいません。</td></tr>'}</tbody></table></div>`;
  }
+
+ const leaveGrants=()=>Array.isArray(data.leaveGrants)?data.leaveGrants:[];
+ const isPaidLeaveName=name=>/有休|有給|年次/.test(String(name||""));
+ function leaveBalance(staffId){
+  const grants=leaveGrants().filter(g=>g.staffId===staffId).sort((a,b)=>String(a.grantDate).localeCompare(String(b.grantDate)))
+    .map(g=>({...g,days:Number(g.days)||0,used:0}));
+  const usedDates=data.shifts.filter(sh=>sh.staffId===staffId&&sh.isLeave&&isPaidLeaveName(shiftLabel(sh)))
+    .map(sh=>sh.date).sort();
+  let unallocated=0;
+  usedDates.forEach(d=>{
+    const g=grants.find(x=>x.grantDate<=d&&(!x.expireDate||d<=x.expireDate)&&x.used<x.days);
+    if(g)g.used++;else unallocated++;
+  });
+  const granted=grants.reduce((s,g)=>s+g.days,0),used=grants.reduce((s,g)=>s+g.used,0)+unallocated;
+  const today=dateISO(new Date());
+  const remaining=grants.filter(g=>!g.expireDate||g.expireDate>=today).reduce((s,g)=>s+Math.max(0,g.days-g.used),0);
+  const nextExpire=grants.filter(g=>g.days-g.used>0&&g.expireDate&&g.expireDate>=today).sort((a,b)=>a.expireDate.localeCompare(b.expireDate))[0]?.expireDate||"";
+  return {grants,granted,used,remaining,nextExpire};
+ }
+ function leaveBalanceCard(staff){
+  if(!staff)return "";
+  const b=leaveBalance(staff.id);
+  if(!b.grants.length)return "";
+  return `<section class="panel" style="margin-bottom:20px"><div class="panel-head"><div><h2>年次有給休暇</h2><p>付与 ${b.granted}日 ・ 取得 ${b.used}日${b.nextExpire?" ・ 次の有効期限 "+formatDate(b.nextExpire,true):""}</p></div></div>
+  <div class="records-summary"><div><small>残日数</small><b>${b.remaining}日</b></div><div><small>付与日数</small><b>${b.granted}日</b></div><div><small>取得日数</small><b>${b.used}日</b></div></div>
+  <div class="table-wrap"><table><thead><tr><th>付与日</th><th>付与日数</th><th>取得日数</th><th>残日数</th><th>有効期限</th></tr></thead><tbody>
+  ${b.grants.map(g=>`<tr><td>${formatDate(g.grantDate,true)}</td><td>${g.days}日</td><td>${g.used}日</td><td><b>${Math.max(0,g.days-g.used)}日</b></td><td>${g.expireDate?formatDate(g.expireDate,true):"—"}</td></tr>`).join("")}
+  </tbody></table></div></section>`;
+ }
+ function openLeaveGrant(id=""){
+  if(!isAdmin()){showToast("有給の付与は管理者のみ可能です。");return;}
+  const g=leaveGrants().find(x=>x.id===id);editingId=id;
+  modal(g?"有給付与を編集":"有給を付与",`<form id="modalForm" class="modal-form"><label>職員<select name="staffId" required>${data.staff.filter(s=>s.active).map(s=>`<option value="${s.id}" ${g?.staffId===s.id?"selected":""}>${escapeHTML(s.name)}</option>`).join("")}</select></label><label>付与日<input type="date" name="grantDate" required value="${g?.grantDate||dateISO(new Date())}"></label><label>付与日数<input type="number" name="days" min="0" step="0.5" required value="${g?.days??10}"></label><label>有効期限<input type="date" name="expireDate" value="${g?.expireDate||""}"><small>空欄なら付与日から2年後（前日）になります</small></label><label>メモ<input name="note" value="${escapeHTML(g?.note||"")}" placeholder="任意"></label></form>${g?`<button class="text-button danger-text" style="margin-top:12px" data-action="delete-leave-grant" data-id="${g.id}">この付与を削除</button>`:""}`);
+ }
  function leaveAdminPage(){
   if(!isAdmin())return heading("休暇管理","この画面は管理者のみ利用できます。");
   const leaveRows=data.shifts.filter(sh=>sh.isLeave&&String(sh.date||"").startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date)||staffName(a.staffId).localeCompare(staffName(b.staffId)));
   const typeRows=data.leaveTypes.map(t=>`<tr><td><span class="leave-color" style="background:${t.color||"#82909f"}"></span><b>${escapeHTML(t.name)}</b></td><td><button class="text-button" data-action="edit-leave-type" data-id="${t.id}">編集</button><button class="text-button danger-text" data-action="delete-leave-type" data-id="${t.id}">削除</button></td></tr>`).join("")||'<tr><td colspan="2" class="empty">休暇の種類がありません。</td></tr>';
   const assignedRows=leaveRows.map(sh=>`<tr><td>${formatDate(sh.date,true)}</td><td>${escapeHTML(staffName(sh.staffId))}</td><td>${escapeHTML(shiftLabel(sh))}</td><td><button class="text-button danger-text" data-action="delete-leave-entry" data-id="${sh.id}">登録を削除</button></td></tr>`).join("")||'<tr><td colspan="4" class="empty">この月に登録された休暇はありません。</td></tr>';
-  return heading("休暇管理","休暇の種類を追加・編集・削除し、職員ごとの休暇を勤務表に登録できます。",button("＋ 職員に休暇を登録","manual-leave"))+`<section class="content-card leave-type-card"><div class="panel-head"><div><h2>休暇の種類</h2><p>例：年次有給休暇・病気休暇・特別休暇・忌引休暇・子の看護休暇など</p></div>${button("＋ 休暇の種類を追加","add-leave-type","outline")}</div><div class="table-wrap"><table><thead><tr><th>休暇名</th><th>操作</th></tr></thead><tbody>${typeRows}</tbody></table></div></section><section class="content-card leave-type-card"><div class="panel-head"><div><h2>登録済みの休暇</h2><p>${month.replace("-","年")}月 ・ 勤務表に反映された休暇</p></div><div class="month-nav"><button class="day-arrow" data-action="month-offset" data-offset="-1">◀</button><button class="day-arrow" data-action="month-offset" data-offset="1">▶</button></div></div><div class="table-wrap"><table><thead><tr><th>日付</th><th>職員</th><th>休暇の種類</th><th>操作</th></tr></thead><tbody>${assignedRows}</tbody></table></div></section>`;
+  return heading("休暇管理","休暇の種類を追加・編集・削除し、職員ごとの休暇を勤務表に登録できます。",button("＋ 有給を付与","add-leave-grant")+" "+button("＋ 職員に休暇を登録","manual-leave","outline"))+`<section class="content-card leave-type-card"><div class="panel-head"><div><h2>休暇の種類</h2><p>例：年次有給休暇・病気休暇・特別休暇・忌引休暇・子の看護休暇など</p></div>${button("＋ 休暇の種類を追加","add-leave-type","outline")}</div><div class="table-wrap"><table><thead><tr><th>休暇名</th><th>操作</th></tr></thead><tbody>${typeRows}</tbody></table></div></section><section class="content-card leave-type-card"><div class="panel-head"><div><h2>登録済みの休暇</h2><p>${month.replace("-","年")}月 ・ 勤務表に反映された休暇</p></div><div class="month-nav"><button class="day-arrow" data-action="month-offset" data-offset="-1">◀</button><button class="day-arrow" data-action="month-offset" data-offset="1">▶</button></div></div><div class="table-wrap"><table><thead><tr><th>日付</th><th>職員</th><th>休暇の種類</th><th>操作</th></tr></thead><tbody>${assignedRows}</tbody></table></div></section>`+(()=>{const rows=data.staff.filter(s=>s.active).map(s=>({s,b:leaveBalance(s.id)})).filter(x=>x.b.grants.length);
+   const detail=rows.flatMap(({s,b})=>b.grants.map(g=>`<tr><td>${escapeHTML(s.name)}</td><td>${formatDate(g.grantDate,true)}</td><td>${g.days}日</td><td>${g.used}日</td><td><b>${Math.max(0,g.days-g.used)}日</b></td><td>${g.expireDate?formatDate(g.expireDate,true):"—"}</td><td><button class="text-button" data-action="edit-leave-grant" data-id="${g.id}">編集</button></td></tr>`)).join("");
+   return `<section class="content-card leave-type-card"><div class="panel-head"><div><h2>年次有給休暇の付与状況</h2><p>付与日数・取得日数・残日数・有効期限（取得は勤務表の有休登録から自動集計）</p></div></div><div class="table-wrap"><table><thead><tr><th>職員</th><th>付与日</th><th>付与日数</th><th>取得日数</th><th>残日数</th><th>有効期限</th><th>操作</th></tr></thead><tbody>${detail||'<tr><td colspan="7" class="empty">まだ有給が付与されていません。「＋ 有給を付与」から登録してください。</td></tr>'}</tbody></table></div></section>`;})();
  }
 
 function openAttendanceEdit(staffId,date){
@@ -487,6 +516,7 @@ function openAttendanceEdit(staffId,date){
    else request={...base,date:v.date,typeId:v.typeId||"",startTime:v.startTime||"",endTime:v.endTime||""};
    data.requests.push(request);}
   else if(title.includes("休暇を手動登録")){if(!isAdmin()){showToast("休暇の登録は管理者のみ可能です。");return;}if(v.endDate<v.startDate){showToast("終了日は開始日以降の日付にしてください。");return;}applyLeaveRequest({...v,id:uid("manual"),leaveName:data.leaveTypes.find(x=>x.id===v.leaveTypeId)?.name});}
+  else if(title.includes("有給")){if(!isAdmin()){showToast("有給の付与は管理者のみ可能です。");return;}data.leaveGrants=leaveGrants();v.days=Number(v.days)||0;if(!v.expireDate&&v.grantDate){const d=new Date(v.grantDate+"T00:00:00");d.setFullYear(d.getFullYear()+2);d.setDate(d.getDate()-1);v.expireDate=dateISO(d);}if(editingId)Object.assign(data.leaveGrants.find(x=>x.id===editingId),v);else data.leaveGrants.push({id:uid("lg"),...v});}
   else if(title.includes("予定を")){if(!isAdmin()){showToast("予定の登録・変更は管理者のみ可能です。");return;}data.events=sharedEvents();if(editingId)Object.assign(data.events.find(x=>x.id===editingId),v);else data.events.push({id:uid("ev"),...v,createdBy:session.name||""});}
   else if(title.includes("お知らせ"))data.messages.push({id:uid("m"),...v,date:dateISO(new Date())});
   logAudit(title||"保存");save();$("#modalBackdrop").remove();render();showToast("保存しました");}
@@ -504,17 +534,19 @@ function openAttendanceEdit(staffId,date){
   if(st==="承認"&&r.requestType==="leave"){const start=r.startDate||r.date,end=r.endDate||r.date;const conflicts=data.shifts.filter(sh=>sh.staffId===r.staffId&&sh.date>=start&&sh.date<=end&&!sh.isLeave);if(conflicts.length&&!confirm("対象日に勤務が登録されています。承認すると既存の勤務を休暇表示に置き換えます。続けますか？"))break;applyLeaveRequest(r);}
   else if(st==="承認"&&r.requestType==="shift"){const day=r.date||r.startDate;const conflict=data.shifts.find(sh=>sh.staffId===r.staffId&&sh.date===day);if(conflict&&!confirm("この職員には対象日の勤務が登録されています。承認すると既存の勤務を希望勤務に置き換えます。続けますか？"))break;if(r.typeId){const entry={id:conflict?.id||uid("sh"),staffId:r.staffId,date:day,typeId:r.typeId,note:r.note||"",requestId:r.id};if(conflict)Object.assign(conflict,entry);else data.shifts.push(entry);}}
   r.status=st;r.reviewedAt=new Date().toISOString();r.reviewedBy=me?.id||"";save();render();showToast(st==="承認"?(r.requestType==="leave"?"休暇を承認し、勤務表に反映しました":r.requestType==="outing"?"外出・出張を承認しました":"承認しました"):"却下しました");break;}
+ case"add-leave-grant":openLeaveGrant();break;case"edit-leave-grant":openLeaveGrant(id);break;
+ case"delete-leave-grant":{if(!isAdmin())break;if(confirm("この有給付与を削除しますか？")){data.leaveGrants=leaveGrants().filter(g=>g.id!==id);logAudit("有給付与を削除");save();$("#modalBackdrop")?.remove();render();showToast("付与を削除しました");}break;}
  case"add-event":openEvent();break;case"add-event-day":openEvent("",b.dataset.date);break;case"edit-event":openEvent(id);break;
  case"view-event-day":{const evs=sharedEvents().filter(e=>e.date===b.dataset.date);showToast(evs.length?evs.map(e=>(e.time?e.time+" ":"")+e.title).join(" ／ "):formatDate(b.dataset.date,true)+"の予定はありません");break;}
  case"delete-event":{if(!isAdmin()){showToast("予定の削除は管理者のみ可能です。");break;}if(confirm("この予定を削除しますか？")){data.events=sharedEvents().filter(e=>e.id!==id);logAudit("予定を削除");save();$("#modalBackdrop")?.remove();render();showToast("予定を削除しました");}break;}
  case"add-message":openMessage();break;case"close-modal":$("#modalBackdrop")?.remove();break;case"modal-save":saveModal();break;
  case"delete-shift":{const target=data.shifts.find(s=>s.id===id);if(target&&isLockedMonth(target.date)){showToast("この月は締め済みのため削除できません。");break;}if(confirm("この勤務を削除しますか？")){data.shifts=data.shifts.filter(s=>s.id!==id);logAudit("勤務を削除",target?staffName(target.staffId)+" "+target.date:"");save();$("#modalBackdrop").remove();render();showToast("削除しました");}break;}
  case"edit-attendance-record":openAttendanceEdit(b.dataset.staff,b.dataset.date);break;
-  case"punch":{const me=currentStaff();if(!me){showToast("対応する職員情報がありません。");break;}const w=workState(me.id),k=b.dataset.kind,now=new Date().toTimeString().slice(0,5),today=dateISO(new Date());let at=w.rec,msg="";
-  if(k==="in"&&w.key==="none"){if(!at){at={id:uid("a"),staffId:me.id,date:today,breakMinutes:0};data.attendance.push(at);}at.clockIn=now;at.clockOut="";if(!Number(at.breakMinutes))at.breakMinutes=plannedBreak(me.id,today);msg="出勤を打刻しました"+(at.breakMinutes?"（休憩"+at.breakMinutes+"分を自動入力）":"");}
+  case"punch":{const pid=punchId(),me=currentStaff();const w=workState(pid),k=b.dataset.kind,now=new Date().toTimeString().slice(0,5),today=dateISO(new Date());let at=w.rec,msg="";
+  if(k==="in"&&w.key==="none"){if(!at){at={id:uid("a"),staffId:pid,date:today,breakMinutes:0};data.attendance.push(at);}at.clockIn=now;at.clockOut="";if(!Number(at.breakMinutes))at.breakMinutes=plannedBreak(pid,today);msg="出勤を打刻しました"+(at.breakMinutes?"（休憩"+at.breakMinutes+"分を自動入力）":"");}
   else if(k==="out"&&w.key==="working"){at.clockOut=now;if(!Number(at.breakMinutes))at.breakMinutes=plannedBreak(at.staffId,at.date);msg="退勤を打刻しました";}
   else{render();break;}
-  logAudit(k==="in"?"出勤打刻":"退勤打刻",me.name);save();render();showToast(msg);break;}
+  logAudit(k==="in"?"出勤打刻":"退勤打刻",me?.name||session.name||"");save();render();showToast(msg);break;}
  case"copy-month":{if(!isAdmin()){showToast("前月コピーは管理者のみ可能です。");break;}if(isLockedMonth(month)){showToast("この月は締め済みのためコピーできません。");break;}if(confirm("前月の勤務を現在の月にコピーしますか？（休暇はコピーされません）")){const [yy,mm]=month.split("-").map(Number),prev=new Date(yy,mm-2,1),pfx=`${prev.getFullYear()}-${String(prev.getMonth()+1).padStart(2,"0")}-`,lastDay=new Date(yy,mm,0).getDate();let copied=0;data.shifts.filter(s=>s.date.startsWith(pfx)&&!s.isLeave).forEach(s=>{const day=Number(s.date.slice(-2));if(day>lastDay)return;const d=`${month}-${String(day).padStart(2,"0")}`;if(!data.shifts.some(x=>x.staffId===s.staffId&&x.date===d)){data.shifts.push({...s,id:uid("sh"),date:d});copied++;}});save();render();showToast(copied?`前月分を${copied}件コピーしました`:"コピーできる勤務がありませんでした");}break;}
  case"export-csv":exportCSV(data.shifts.filter(s=>s.date.startsWith(month)).map(s=>[s.date,staffName(s.staffId),shiftLabel(s)]),["日付","職員","勤務形態"],"shift_"+month+".csv");break;
  case"export-attendance":{let exportRows=data.attendance.filter(a=>a.date.startsWith(month));if(!isAdmin()){const me=currentStaff();exportRows=me?exportRows.filter(a=>a.staffId===me.id):[];}else if(personId){exportRows=exportRows.filter(a=>a.staffId===personId);}exportCSV(exportRows.map(a=>[a.date,staffName(a.staffId),a.clockIn,a.clockOut,a.breakMinutes]),["日付","職員","出勤","退勤","休憩分"],"attendance_"+month+".csv");break;}

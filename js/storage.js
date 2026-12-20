@@ -26,7 +26,7 @@
    {id:"t5",name:"公休",start:"",end:"",break:0,color:"#a0a7b2",counted:false},
    {id:"t6",name:"有休",start:"",end:"",break:0,color:"#e6a044",counted:false}
   ],
-  shifts:[],requests:[],attendance:[],auditLog:[],events:[],messages:[{id:"m1",title:"Shift+デモ環境へようこそ",body:"勤務管理アプリのサンプルデータです。各画面から登録・編集をお試しください。",date:today.toISOString().slice(0,10)}]
+  shifts:[],requests:[],attendance:[],auditLog:[],events:[],leaveGrants:[],messages:[{id:"m1",title:"Shift+デモ環境へようこそ",body:"勤務管理アプリのサンプルデータです。各画面から登録・編集をお試しください。",date:today.toISOString().slice(0,10)}]
  };
  for(let d=1;d<=Math.min(28,new Date(y,m,0).getDate());d++){
   seed.shifts.push({id:"sh"+d+"a",staffId:"s1",date:`${y}-${pad(m)}-${pad(d)}`,typeId:d%7===0?"t5":d%5===0?"t1":"t2"});
